@@ -17,7 +17,7 @@ import com.seattlesolvers.solverslib.hardware.servos.ServoEx;
 @Config
 @Configurable
 public class Shooter extends SubsystemBase {
-    private final Double SERVO_ANGLE = 50.0;
+    private final Double SERVO_ANGLE = 90.0;
 
     private final MotorEx shooter;
     private final ServoEx pollenBlocker;
