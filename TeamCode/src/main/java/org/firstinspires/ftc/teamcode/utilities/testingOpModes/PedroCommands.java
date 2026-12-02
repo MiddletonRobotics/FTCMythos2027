@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.utilities.samples;
+package org.firstinspires.ftc.teamcode.utilities.testingOpModes;
 
 import static com.pedropathing.api.Paths.line;
 
@@ -9,7 +9,6 @@ import com.pedropathing.paths.Path;
 import com.seattlesolvers.solverslib.command.CommandOpMode;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 import com.seattlesolvers.solverslib.pedroCommand.HoldPointCommand;
 import com.seattlesolvers.solverslib.pedroCommand.TurnCommand;
