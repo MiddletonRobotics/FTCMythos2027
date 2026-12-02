@@ -25,7 +25,7 @@ public class BlueTeleOp extends CommandOpMode {
         if (PoseStorage.currentPose != null) {
             drivetrain.getFollower().setPose(PoseStorage.currentPose);
         } else {
-            drivetrain.getFollower().setPose(new Pose(0, 0, Math.toRadians(180)));
+            drivetrain.getFollower().setPose(new Pose(0, 0, Math.toRadians(0)));
         }
 
         GamepadEx driver1 = new GamepadEx(gamepad1);

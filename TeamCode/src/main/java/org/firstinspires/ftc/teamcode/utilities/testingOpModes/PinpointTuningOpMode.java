@@ -5,27 +5,24 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.pedropathing.math.Pose;
+import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 /**
  * Interactive OpMode to verify and tune GoBilda Pinpoint Localizer directions and offsets.
- *
- * Instructions:
- * 1. Forward Direction Test: Push robot forward. X pose MUST increase. If it decreases, invert xPodDirection in Constants.
- * 2. Strafe Direction Test: Push robot left. Y pose MUST increase. If it decreases, invert yPodDirection in Constants.
- * 3. Offset Calibration:
- *    - Align robot at (0,0,0) and press Square/X on Gamepad 1 to zero the pose.
- *    - Spin the robot 180 degrees counterclockwise (in-place).
- *    - The calculated xPodOffset and yPodOffset will be displayed on telemetry.
- *    - Press Cross/A on Gamepad 1 to apply calculated offsets into Constants.xoffset & Constants.yoffset.
+ * Does not modify Constants.java.
  */
 @Config
 @TeleOp(name = "Pinpoint Localizer Tuner", group = "Pedro Tuning")
 public class PinpointTuningOpMode extends LinearOpMode {
+
+    public static double xoffset = -6.75;
+    public static double yoffset = 6.75;
 
     private enum Mode {
         MONITOR,
@@ -39,6 +36,21 @@ public class PinpointTuningOpMode extends LinearOpMode {
     private boolean lastX = false;
     private boolean lastY = false;
 
+    private PinpointLocalizer localizer;
+
+    private PinpointConfig buildConfig() {
+        return new PinpointConfig(c -> {
+            c.name.set("pinpoint");
+            c.xPodOffset.set(xoffset);
+            c.yPodOffset.set(yoffset);
+            c.offsetUnits.set(DistanceUnit.INCH);
+            c.globalDistanceUnit.set(DistanceUnit.INCH);
+            c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
+            c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+            c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        });
+    }
+
     @Override
     public void runOpMode() throws InterruptedException {
         Telemetry telem = new MultipleTelemetry(
@@ -50,7 +62,7 @@ public class PinpointTuningOpMode extends LinearOpMode {
         telem.addData("Status", "Initializing Pinpoint Localizer...");
         telem.update();
 
-        PinpointLocalizer localizer = new PinpointLocalizer(hardwareMap, Constants.buildPinpointConfig());
+        localizer = new PinpointLocalizer(hardwareMap, buildConfig());
         localizer.setPose(Pose.zero());
 
         telem.addData("Status", "Ready. Press START to begin Pinpoint Tuning.");
@@ -65,7 +77,6 @@ public class PinpointTuningOpMode extends LinearOpMode {
             Pose pose = localizer.state().pose();
             double headingDeg = Math.toDegrees(pose.heading());
 
-            // Handle Gamepad Input
             if (gamepad1.dpad_right && !lastDpadRight) {
                 currentMode = Mode.OFFSET_CALIBRATION;
             } else if (gamepad1.dpad_left && !lastDpadLeft) {
@@ -86,7 +97,6 @@ public class PinpointTuningOpMode extends LinearOpMode {
             lastX = gamepad1.x;
             lastY = gamepad1.y;
 
-            // Telemetry Output
             telem.addData("=== PINPOINT TUNING MODE ===", currentMode);
             telem.addData("Controls", "D-Pad L/R: Switch Mode | X: Zero Pose | Y: Reset IMU");
             telem.addData("----------------------------------", "");
@@ -99,31 +109,31 @@ public class PinpointTuningOpMode extends LinearOpMode {
             telem.addData("Vel Heading (rad/s)", "%.2f", localizer.state().velocity().omega);
 
             telem.addData("----------------------------------", "");
-            telem.addData("Current Constants.xoffset", "%.4f in", Constants.xoffset);
-            telem.addData("Current Constants.yoffset", "%.4f in", Constants.yoffset);
+            telem.addData("Current xoffset", "%.4f in", xoffset);
+            telem.addData("Current yoffset", "%.4f in", yoffset);
 
             if (currentMode == Mode.MONITOR) {
                 telem.addData("--- DIRECTION VERIFICATION ---", "");
                 telem.addData("1. Push Forward", "X should increase. If decreasing -> set xPodDirection REVERSED");
                 telem.addData("2. Push Left", "Y should increase. If decreasing -> set yPodDirection REVERSED");
             } else if (currentMode == Mode.OFFSET_CALIBRATION) {
-                // Pinpoint 180 degree rotation offset formula:
-                // xPodOffset = -y_drift / 2.0
-                // yPodOffset = -x_drift / 2.0
                 double calcXOffset = -pose.y() / 2.0;
                 double calcYOffset = -pose.x() / 2.0;
 
                 telem.addData("--- 180° ROTATION CALIBRATION ---", "");
                 telem.addData("Step 1", "Place robot at (0,0), press X to zero pose.");
                 telem.addData("Step 2", "Spin robot 180° counter-clockwise slowly.");
-                telem.addData("Calculated xPodOffset", "%.4f in", calcXOffset);
-                telem.addData("Calculated yPodOffset", "%.4f in", calcYOffset);
-                telem.addData("Action", "Press Cross/A to save calculated values to Constants");
+                telem.addData("Calculated xoffset", "%.4f in", calcXOffset);
+                telem.addData("Calculated yoffset", "%.4f in", calcYOffset);
+                telem.addData("Java Snippet to Copy", "public static double xoffset = %.4f;\npublic static double yoffset = %.4f;", calcXOffset, calcYOffset);
+                telem.addData("Action", "Press Cross/A to save & live-apply");
 
                 if (gamepad1.a && !lastA) {
-                    Constants.xoffset = calcXOffset;
-                    Constants.yoffset = calcYOffset;
-                    telem.addData("SUCCESS", "Updated Constants.xoffset & Constants.yoffset!");
+                    xoffset = calcXOffset;
+                    yoffset = calcYOffset;
+                    localizer = new PinpointLocalizer(hardwareMap, buildConfig());
+                    localizer.setPose(Pose.zero());
+                    telem.addData("SUCCESS", "Updated local offsets & Re-initialized Localizer!");
                 }
             }
 

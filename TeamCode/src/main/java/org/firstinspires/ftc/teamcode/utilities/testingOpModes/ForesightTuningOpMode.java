@@ -7,12 +7,20 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.bylazar.telemetry.PanelsTelemetry;
+import com.pedropathing.algorithm.Foresight;
+import com.pedropathing.algorithm.ForesightConfig;
+import com.pedropathing.controllers.Controller;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Vector2D;
 import com.pedropathing.paths.Path;
+import com.pedropathing.revhub.drivetrains.Mecanum;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -20,26 +28,37 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /**
  * Interactive Live Tuning OpMode for Pedro Pathing's Foresight Algorithm.
- *
- * Use this OpMode alongside FTC Dashboard (http://192.168.43.1:8080/dash) or Panels
- * to test and fine-tune Foresight constants in real-time.
- *
- * Controls:
- * - D-Pad UP / DOWN: Cycle through test modes (TeleOp, Forward Line, Strafe Line, Heading Turn, Curve Path, Hold).
- * - Cross / A: Execute the currently selected test routine.
- * - Circle / B: Cancel active path / Stop follower.
- * - Square / X: Reset robot pose to (0, 0, 0).
- * - Triangle / Y: RELOAD FOLLOWER (re-applies all updated constants from Constants.java live without restarting OpMode!).
+ * Does not modify Constants.java.
  */
 @Config
 @TeleOp(name = "Foresight Pathing Tuner", group = "Pedro Tuning")
 public class ForesightTuningOpMode extends LinearOpMode {
 
-    public static double DISTANCE = 48.0;          // Target distance in inches for line/curve tests
-    public static double HEADING_DEG = 90.0;       // Target angle in degrees for heading turn test
-    public static double HOLD_X = 0.0;             // Target X position for hold test
-    public static double HOLD_Y = 0.0;             // Target Y position for hold test
-    public static double HOLD_HEADING_DEG = 0.0;   // Target heading in degrees for hold test
+    public static double DISTANCE = 48.0;          
+    public static double HEADING_DEG = 90.0;       
+    public static double HOLD_X = 0.0;             
+    public static double HOLD_Y = 0.0;             
+    public static double HOLD_HEADING_DEG = 0.0;   
+
+    // Local FTC Dashboard editable tuning fields
+    public static double TRANSLATIONAL_SWITCH_INCHES = 2.5;
+    public static double FWD_KP_PRIMARY = 0.3;
+    public static double FWD_KP_SECONDARY = 0.1;
+    public static double STRAFE_KP_PRIMARY = 0.3;
+    public static double STRAFE_KP_SECONDARY = 0.1;
+    public static double COAST_KV = 0.010978350889324107;
+    public static double BRAKE_KV = 0.008731598255925491;
+    public static double HEADING_KP = 5.258721785960744;
+    public static double HEADING_BRAKE_LINEAR = 0.05642143125655298;
+    public static double HEADING_BRAKE_QUADRATIC = 0.0063829525363003695;
+    public static double FWD_BRAKE_LINEAR = 0.10605894992901523;
+    public static double STRAFE_BRAKE_LINEAR = 0.08719146175596092;
+    public static double FWD_BRAKE_QUADRATIC = 0.0014663966976606565;
+    public static double STRAFE_BRAKE_QUADRATIC = 0.0013837064502458813;
+    public static double MAX_FWD_VELOCITY = 72.72923108818539;
+    public static double MAX_STRAFE_VELOCITY = 52.34323936525474;
+    public static double NATURAL_FWD_DECEL = 85.01144677379789;
+    public static double NATURAL_STRAFE_DECEL = 104.49787535782846;
 
     public enum TestMode {
         TELEOP_DRIVE("0. TeleOp Manual Drive"),
@@ -79,6 +98,40 @@ public class ForesightTuningOpMode extends LinearOpMode {
     private boolean lastX = false;
     private boolean lastY = false;
 
+    private ForesightConfig buildForesightConfig() {
+        return new ForesightConfig(c -> {
+            Controller primaryForward = Controller.proportional(FWD_KP_PRIMARY);
+            Controller secondaryForward = Controller.proportional(FWD_KP_SECONDARY);
+            Controller primaryLateral = Controller.proportional(STRAFE_KP_PRIMARY);
+            Controller secondaryLateral = Controller.proportional(STRAFE_KP_SECONDARY);
+
+            c.forwardTranslational.set(Controller.piecewise(secondaryForward).put(TRANSLATIONAL_SWITCH_INCHES, primaryForward));
+            c.strafeTranslational.set(Controller.piecewise(secondaryLateral).put(TRANSLATIONAL_SWITCH_INCHES, primaryLateral));
+
+            c.coast.set(Controller.proportionalFeedforward(COAST_KV));
+            c.brake.set(Controller.proportionalFeedforward(BRAKE_KV));
+
+            c.headingFeedback.set(Controller.proportional(HEADING_KP));
+            c.headingBrakeCoefficients.set(Vector2D.cartesian(HEADING_BRAKE_LINEAR, HEADING_BRAKE_QUADRATIC));
+
+            c.linearBrakeCoefficients.set(Matrix.diag(FWD_BRAKE_LINEAR, STRAFE_BRAKE_LINEAR));
+            c.quadraticBrakeCoefficients.set(Matrix.diag(FWD_BRAKE_QUADRATIC, STRAFE_BRAKE_QUADRATIC));
+
+            c.maxAchievableForwardVelocity.set(MAX_FWD_VELOCITY);
+            c.maxAchievableStrafeVelocity.set(MAX_STRAFE_VELOCITY);
+            c.naturalForwardDeceleration.set(NATURAL_FWD_DECEL);
+            c.naturalStrafeDeceleration.set(NATURAL_STRAFE_DECEL);
+        });
+    }
+
+    private Follower createFollowerLocal(HardwareMap h) {
+        return new Follower(
+                new PinpointLocalizer(h, Constants.localizerConfig),
+                new Mecanum(h, Constants.drivetrainConfig),
+                new Foresight(buildForesightConfig())
+        );
+    }
+
     @Override
     public void runOpMode() throws InterruptedException {
         Telemetry telem = new MultipleTelemetry(
@@ -87,10 +140,10 @@ public class ForesightTuningOpMode extends LinearOpMode {
                 PanelsTelemetry.INSTANCE.getFtcTelemetry()
         );
 
-        telem.addData("Status", "Initializing Follower with Constants...");
+        telem.addData("Status", "Initializing Follower with Local Tuner Config...");
         telem.update();
 
-        follower = Constants.createFollower(hardwareMap);
+        follower = createFollowerLocal(hardwareMap);
         follower.setPose(Pose.zero());
 
         telem.addData("Status", "Ready! Press START to begin Foresight Tuning.");
@@ -104,7 +157,6 @@ public class ForesightTuningOpMode extends LinearOpMode {
             follower.update();
             Pose currentPose = follower.pose();
 
-            // Handle Input - Select Test Mode
             if (gamepad1.dpad_up && !lastDpadUp) {
                 int nextIndex = (selectedMode.ordinal() - 1 + TestMode.values().length) % TestMode.values().length;
                 selectedMode = TestMode.values()[nextIndex];
@@ -115,7 +167,6 @@ public class ForesightTuningOpMode extends LinearOpMode {
                 cancelActiveTest();
             }
 
-            // Handle Input - Action Buttons
             if (gamepad1.x && !lastX) {
                 follower.setPose(Pose.zero());
             }
@@ -125,19 +176,18 @@ public class ForesightTuningOpMode extends LinearOpMode {
             }
 
             if (gamepad1.y && !lastY) {
-                // Live reload Follower with updated Constants fields
-                telem.addData("Action", "Reloading Follower from Constants...");
+                telem.addData("Action", "Reloading Follower from Local Config...");
                 telem.update();
                 follower.stop();
-                follower = Constants.createFollower(hardwareMap);
+                follower = createFollowerLocal(hardwareMap);
                 follower.setPose(currentPose);
+                testState = TestState.IDLE;
             }
 
             if (gamepad1.a && !lastA) {
                 startSelectedTest();
             }
 
-            // Save last button states
             lastDpadUp = gamepad1.dpad_up;
             lastDpadDown = gamepad1.dpad_down;
             lastA = gamepad1.a;
@@ -145,10 +195,8 @@ public class ForesightTuningOpMode extends LinearOpMode {
             lastX = gamepad1.x;
             lastY = gamepad1.y;
 
-            // Execute active test state machine
             updateTestLogic(currentPose);
 
-            // Manual TeleOp Drive when selected and idle
             if (selectedMode == TestMode.TELEOP_DRIVE && testState == TestState.IDLE) {
                 double drive = -gamepad1.left_stick_y;
                 double strafe = -gamepad1.left_stick_x;
@@ -161,13 +209,11 @@ public class ForesightTuningOpMode extends LinearOpMode {
                 }
             }
 
-            // Calculate errors relative to target pose
             double errorX = targetPose.x() - currentPose.x();
             double errorY = targetPose.y() - currentPose.y();
             double errorHeadingRad = targetPose.heading() - currentPose.heading();
             double errorHeadingDeg = Math.toDegrees(errorHeadingRad);
 
-            // Telemetry Output
             telem.addData("=== FORESIGHT PATHING TUNER ===", "");
             telem.addData("Selected Test Mode", selectedMode.label);
             telem.addData("Test State", testState);
@@ -216,6 +262,7 @@ public class ForesightTuningOpMode extends LinearOpMode {
                 startHeadingRad = activeStartPose.heading();
                 targetHeadingRad = startHeadingRad + Math.toRadians(HEADING_DEG);
                 targetPose = new Pose(activeStartPose.x(), activeStartPose.y(), targetHeadingRad);
+                follower.hold(targetPose);
                 testState = TestState.OUTWARD_PATH;
                 break;
 
@@ -268,36 +315,23 @@ public class ForesightTuningOpMode extends LinearOpMode {
                 break;
 
             case HEADING_TURN_TEST:
-                double currentOmega = follower.localizer.state().velocity().omega;
-                if (testState == TestState.OUTWARD_PATH) {
-                    double headingError = Angle.normalizeSigned(targetHeadingRad - currentPose.heading());
-                    double turnPower = (Constants.HEADING_KP * headingError * Constants.MANUAL_HEADING_SCALE) - (Constants.HEADING_BRAKE_LINEAR * currentOmega);
-                    turnPower = Math.max(-0.6, Math.min(0.6, turnPower));
-                    follower.manual(0, 0, turnPower);
-
-                    if (Math.abs(headingError) < Math.toRadians(2.0)) {
-                        if (stateTimer.seconds() >= 3.0) {
+                follower.hold(targetPose);
+                double headingError = Angle.normalizeSigned(targetHeadingRad - currentPose.heading());
+                if (Math.abs(headingError) < Math.toRadians(2.0)) {
+                    if (stateTimer.seconds() >= 3.0) {
+                        if (testState == TestState.OUTWARD_PATH) {
                             targetHeadingRad = startHeadingRad;
+                            targetPose = new Pose(activeStartPose.x(), activeStartPose.y(), targetHeadingRad);
+                            follower.hold(targetPose);
                             stateTimer.reset();
                             testState = TestState.RETURN_PATH;
-                        }
-                    } else {
-                        stateTimer.reset();
-                    }
-                } else if (testState == TestState.RETURN_PATH) {
-                    double headingError = Angle.normalizeSigned(targetHeadingRad - currentPose.heading());
-                    double turnPower = (Constants.HEADING_KP * headingError * Constants.MANUAL_HEADING_SCALE) - (Constants.HEADING_BRAKE_LINEAR * currentOmega);
-                    turnPower = Math.max(-0.6, Math.min(0.6, turnPower));
-                    follower.manual(0, 0, turnPower);
-
-                    if (Math.abs(headingError) < Math.toRadians(2.0)) {
-                        if (stateTimer.seconds() >= 3.0) {
+                        } else if (testState == TestState.RETURN_PATH) {
                             follower.stop();
                             testState = TestState.IDLE;
                         }
-                    } else {
-                        stateTimer.reset();
                     }
+                } else {
+                    stateTimer.reset();
                 }
                 break;
 
