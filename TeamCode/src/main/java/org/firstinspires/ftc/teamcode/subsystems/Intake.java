@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import android.icu.text.SelectFormat;
+
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.hardware.SensorRevColorV3;
@@ -15,8 +17,13 @@ public class Intake extends SubsystemBase {
     // possible colors for color sensor
     public enum BallColor {
         POLLEN,
-        NECTAR,
-        UNKNOWN
+        RED_NECTAR,
+        BLUE_NECTAR,
+        UNKNOWN;
+
+        public boolean isNectar() {
+            return this == RED_NECTAR || this == BLUE_NECTAR;
+        }
     }
 
     public Intake(final HardwareMap hMap, Telemetry telemetry) {
@@ -50,12 +57,30 @@ public class Intake extends SubsystemBase {
 
         if (red < 100 && green < 100 && blue < 100) {
             return BallColor.UNKNOWN;
-        } else if (red > 300 && green > 800 && blue > 300) {
-            return BallColor.POLLEN;
-        } else if ((red > 150 && green > 300 && blue > 800) || (red > 800 && green > 300 && blue > 150)) {
-            return BallColor.NECTAR;
+        } else if ((red > 575 && green > 1175 && blue > 475) || (red > 400 && green > 1500 && blue > 800)) {
+            if (red > 1850) {
+                if (green > 2500) {
+                    return BallColor.POLLEN;
+                } else {
+                    return BallColor.RED_NECTAR;
+                }
+            } else if (blue > 1850) {
+                if (green > 2500) {
+                    return BallColor.POLLEN;
+                } else {
+                    return BallColor.BLUE_NECTAR;
+                }
+            } else {
+                return BallColor.POLLEN;
+            }
+        } else if ((red > 100 && green > 1600 && blue > 2500) || (red > 150 && green > 300 && blue > 800)) {
+            return BallColor.BLUE_NECTAR;
+        } else if ((red > 2500 && green > 1600 && blue > 100) || (red > 800 && green > 300 && blue > 150)) {
+            return BallColor.RED_NECTAR;
         } else {
             return BallColor.UNKNOWN;
         }
     }
 }
+
+// 1900, 1150, 650

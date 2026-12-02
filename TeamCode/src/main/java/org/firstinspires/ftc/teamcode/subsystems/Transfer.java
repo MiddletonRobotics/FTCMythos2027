@@ -44,15 +44,18 @@ public class Transfer extends SubsystemBase {
     public void periodic() {
         // transfer servo update from color sensor
         Intake.BallColor color = intake.getBallColor();
-        Shooter.LightState correctedState = isAllianceRed ? Shooter.LightState.RED : Shooter.LightState.BLUE;
         if (color == Intake.BallColor.POLLEN) {
             setTransferServo(SERVO_POLLEN);
             isNectar = false;
             shooter.indicatorSet(Shooter.LightState.YELLOW);
-        } else if (color == Intake.BallColor.NECTAR) {
+        } else if (color == Intake.BallColor.RED_NECTAR) {
             setTransferServo(SERVO_NECTAR);
             isNectar = true;
-            shooter.indicatorSet(correctedState);
+            shooter.indicatorSet(Shooter.LightState.RED);
+        } else if (color == Intake.BallColor.BLUE_NECTAR) {
+            setTransferServo(SERVO_NECTAR);
+            isNectar = true;
+            shooter.indicatorSet(Shooter.LightState.BLUE);
         }
 
         telemetry.addData("Transfer State", isNectar ? "Nectar" : "Pollen");

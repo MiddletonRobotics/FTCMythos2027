@@ -26,7 +26,7 @@ public class Shooter extends SubsystemBase {
     private final VoltageSensor voltageSensor;
     private final Telemetry telemetry;
 
-    private boolean areBlockersDown = false;
+    private boolean areBlockersDown = true;
 
     public static double kp = 0.25;
     public static double ki = 0.0;
@@ -101,17 +101,16 @@ public class Shooter extends SubsystemBase {
     public void blockersDown() {
         pollenBlockerDown();
         nectarBlockerDown();
-        areBlockersDown = true;
+        areBlockersDown = false;
     }
 
     public void blockersUp() {
         pollenBlockerUp();
         nectarBlockerUp();
-        areBlockersDown = false;
+        areBlockersDown = true;
     }
 
     public void toggleBlockers() {
-        areBlockersDown = !areBlockersDown;
         if (areBlockersDown) {
             blockersDown();
         } else {

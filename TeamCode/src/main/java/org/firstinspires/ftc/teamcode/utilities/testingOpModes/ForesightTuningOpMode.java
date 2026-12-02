@@ -7,20 +7,12 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.bylazar.telemetry.PanelsTelemetry;
-import com.pedropathing.algorithm.Foresight;
-import com.pedropathing.algorithm.ForesightConfig;
-import com.pedropathing.controllers.Controller;
 import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Pose;
-import com.pedropathing.math.Vector2D;
 import com.pedropathing.paths.Path;
-import com.pedropathing.revhub.drivetrains.Mecanum;
-import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -28,7 +20,7 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /**
  * Interactive Live Tuning OpMode for Pedro Pathing's Foresight Algorithm.
- * Does not modify Constants.java.
+ * Use alongside Panels or FTC Dashboard to edit Constants fields live.
  */
 @Config
 @TeleOp(name = "Foresight Pathing Tuner", group = "Pedro Tuning")
@@ -39,26 +31,6 @@ public class ForesightTuningOpMode extends LinearOpMode {
     public static double HOLD_X = 0.0;             
     public static double HOLD_Y = 0.0;             
     public static double HOLD_HEADING_DEG = 0.0;   
-
-    // Local FTC Dashboard editable tuning fields
-    public static double TRANSLATIONAL_SWITCH_INCHES = 2.5;
-    public static double FWD_KP_PRIMARY = 0.3;
-    public static double FWD_KP_SECONDARY = 0.1;
-    public static double STRAFE_KP_PRIMARY = 0.3;
-    public static double STRAFE_KP_SECONDARY = 0.1;
-    public static double COAST_KV = 0.010978350889324107;
-    public static double BRAKE_KV = 0.008731598255925491;
-    public static double HEADING_KP = 5.258721785960744;
-    public static double HEADING_BRAKE_LINEAR = 0.05642143125655298;
-    public static double HEADING_BRAKE_QUADRATIC = 0.0063829525363003695;
-    public static double FWD_BRAKE_LINEAR = 0.10605894992901523;
-    public static double STRAFE_BRAKE_LINEAR = 0.08719146175596092;
-    public static double FWD_BRAKE_QUADRATIC = 0.0014663966976606565;
-    public static double STRAFE_BRAKE_QUADRATIC = 0.0013837064502458813;
-    public static double MAX_FWD_VELOCITY = 72.72923108818539;
-    public static double MAX_STRAFE_VELOCITY = 52.34323936525474;
-    public static double NATURAL_FWD_DECEL = 85.01144677379789;
-    public static double NATURAL_STRAFE_DECEL = 104.49787535782846;
 
     public enum TestMode {
         TELEOP_DRIVE("0. TeleOp Manual Drive"),
@@ -98,40 +70,6 @@ public class ForesightTuningOpMode extends LinearOpMode {
     private boolean lastX = false;
     private boolean lastY = false;
 
-    private ForesightConfig buildForesightConfig() {
-        return new ForesightConfig(c -> {
-            Controller primaryForward = Controller.proportional(FWD_KP_PRIMARY);
-            Controller secondaryForward = Controller.proportional(FWD_KP_SECONDARY);
-            Controller primaryLateral = Controller.proportional(STRAFE_KP_PRIMARY);
-            Controller secondaryLateral = Controller.proportional(STRAFE_KP_SECONDARY);
-
-            c.forwardTranslational.set(Controller.piecewise(secondaryForward).put(TRANSLATIONAL_SWITCH_INCHES, primaryForward));
-            c.strafeTranslational.set(Controller.piecewise(secondaryLateral).put(TRANSLATIONAL_SWITCH_INCHES, primaryLateral));
-
-            c.coast.set(Controller.proportionalFeedforward(COAST_KV));
-            c.brake.set(Controller.proportionalFeedforward(BRAKE_KV));
-
-            c.headingFeedback.set(Controller.proportional(HEADING_KP));
-            c.headingBrakeCoefficients.set(Vector2D.cartesian(HEADING_BRAKE_LINEAR, HEADING_BRAKE_QUADRATIC));
-
-            c.linearBrakeCoefficients.set(Matrix.diag(FWD_BRAKE_LINEAR, STRAFE_BRAKE_LINEAR));
-            c.quadraticBrakeCoefficients.set(Matrix.diag(FWD_BRAKE_QUADRATIC, STRAFE_BRAKE_QUADRATIC));
-
-            c.maxAchievableForwardVelocity.set(MAX_FWD_VELOCITY);
-            c.maxAchievableStrafeVelocity.set(MAX_STRAFE_VELOCITY);
-            c.naturalForwardDeceleration.set(NATURAL_FWD_DECEL);
-            c.naturalStrafeDeceleration.set(NATURAL_STRAFE_DECEL);
-        });
-    }
-
-    private Follower createFollowerLocal(HardwareMap h) {
-        return new Follower(
-                new PinpointLocalizer(h, Constants.localizerConfig),
-                new Mecanum(h, Constants.drivetrainConfig),
-                new Foresight(buildForesightConfig())
-        );
-    }
-
     @Override
     public void runOpMode() throws InterruptedException {
         Telemetry telem = new MultipleTelemetry(
@@ -140,10 +78,10 @@ public class ForesightTuningOpMode extends LinearOpMode {
                 PanelsTelemetry.INSTANCE.getFtcTelemetry()
         );
 
-        telem.addData("Status", "Initializing Follower with Local Tuner Config...");
+        telem.addData("Status", "Initializing Follower with Constants...");
         telem.update();
 
-        follower = createFollowerLocal(hardwareMap);
+        follower = Constants.createFollower(hardwareMap);
         follower.setPose(Pose.zero());
 
         telem.addData("Status", "Ready! Press START to begin Foresight Tuning.");
@@ -176,10 +114,10 @@ public class ForesightTuningOpMode extends LinearOpMode {
             }
 
             if (gamepad1.y && !lastY) {
-                telem.addData("Action", "Reloading Follower from Local Config...");
+                telem.addData("Action", "Reloading Follower from Constants...");
                 telem.update();
                 follower.stop();
-                follower = createFollowerLocal(hardwareMap);
+                follower = Constants.createFollower(hardwareMap);
                 follower.setPose(currentPose);
                 testState = TestState.IDLE;
             }

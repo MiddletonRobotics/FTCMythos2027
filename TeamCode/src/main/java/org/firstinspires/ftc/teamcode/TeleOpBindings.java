@@ -142,7 +142,7 @@ public class TeleOpBindings {
                 drivetrain,
                 () -> -driver1.getLeftY(),
                 () -> driver1.getLeftX(),
-                () -> driver1.getRightX(),
+                () -> -driver1.getRightX(),
                 headingOffset
         ));
     }

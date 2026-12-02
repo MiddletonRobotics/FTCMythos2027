@@ -5,24 +5,18 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.pedropathing.math.Pose;
-import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /**
  * Interactive OpMode to verify and tune GoBilda Pinpoint Localizer directions and offsets.
- * Does not modify Constants.java.
  */
 @Config
 @TeleOp(name = "Pinpoint Localizer Tuner", group = "Pedro Tuning")
 public class PinpointTuningOpMode extends LinearOpMode {
-
-    public static double xoffset = -6.75;
-    public static double yoffset = 6.75;
 
     private enum Mode {
         MONITOR,
@@ -38,19 +32,6 @@ public class PinpointTuningOpMode extends LinearOpMode {
 
     private PinpointLocalizer localizer;
 
-    private PinpointConfig buildConfig() {
-        return new PinpointConfig(c -> {
-            c.name.set("pinpoint");
-            c.xPodOffset.set(xoffset);
-            c.yPodOffset.set(yoffset);
-            c.offsetUnits.set(DistanceUnit.INCH);
-            c.globalDistanceUnit.set(DistanceUnit.INCH);
-            c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
-            c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
-            c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        });
-    }
-
     @Override
     public void runOpMode() throws InterruptedException {
         Telemetry telem = new MultipleTelemetry(
@@ -62,7 +43,7 @@ public class PinpointTuningOpMode extends LinearOpMode {
         telem.addData("Status", "Initializing Pinpoint Localizer...");
         telem.update();
 
-        localizer = new PinpointLocalizer(hardwareMap, buildConfig());
+        localizer = new PinpointLocalizer(hardwareMap, Constants.buildPinpointConfig());
         localizer.setPose(Pose.zero());
 
         telem.addData("Status", "Ready. Press START to begin Pinpoint Tuning.");
@@ -109,8 +90,8 @@ public class PinpointTuningOpMode extends LinearOpMode {
             telem.addData("Vel Heading (rad/s)", "%.2f", localizer.state().velocity().omega);
 
             telem.addData("----------------------------------", "");
-            telem.addData("Current xoffset", "%.4f in", xoffset);
-            telem.addData("Current yoffset", "%.4f in", yoffset);
+            telem.addData("Current Constants.xoffset", "%.4f in", Constants.xoffset);
+            telem.addData("Current Constants.yoffset", "%.4f in", Constants.yoffset);
 
             if (currentMode == Mode.MONITOR) {
                 telem.addData("--- DIRECTION VERIFICATION ---", "");
@@ -125,15 +106,14 @@ public class PinpointTuningOpMode extends LinearOpMode {
                 telem.addData("Step 2", "Spin robot 180° counter-clockwise slowly.");
                 telem.addData("Calculated xoffset", "%.4f in", calcXOffset);
                 telem.addData("Calculated yoffset", "%.4f in", calcYOffset);
-                telem.addData("Java Snippet to Copy", "public static double xoffset = %.4f;\npublic static double yoffset = %.4f;", calcXOffset, calcYOffset);
-                telem.addData("Action", "Press Cross/A to save & live-apply");
+                telem.addData("Action", "Press Cross/A to save & live-apply to Constants");
 
                 if (gamepad1.a && !lastA) {
-                    xoffset = calcXOffset;
-                    yoffset = calcYOffset;
-                    localizer = new PinpointLocalizer(hardwareMap, buildConfig());
+                    Constants.xoffset = calcXOffset;
+                    Constants.yoffset = calcYOffset;
+                    localizer = new PinpointLocalizer(hardwareMap, Constants.buildPinpointConfig());
                     localizer.setPose(Pose.zero());
-                    telem.addData("SUCCESS", "Updated local offsets & Re-initialized Localizer!");
+                    telem.addData("SUCCESS", "Updated Constants & Re-initialized Localizer!");
                 }
             }
 

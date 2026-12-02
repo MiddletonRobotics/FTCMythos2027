@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedroPathing;
 
+import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
@@ -16,11 +18,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
-/**
- * Pedro Pathing 3.0 constants. The values below are placeholders: run the AutoTune procedures in
- * {@link Tuning} (see https://pedropathing.com/docs/pathing/tuning) and paste the generated configs here.
- * If you use a different drivetrain or localizer, swap the config classes and {@link #createFollower} to match.
- */
+@Config
+@Configurable
 public class Constants {
     public static MecanumConfig drivetrainConfig = new MecanumConfig(
             c -> {
@@ -40,49 +39,80 @@ public class Constants {
                 c.manualBrakeMode.set(false);
             });
 
-    public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
-        c.name.set("pinpoint");
-        c.xPodOffset.set(-6.75);
-        c.yPodOffset.set(6.75);
-        c.offsetUnits.set(DistanceUnit.INCH);
-        c.globalDistanceUnit.set(DistanceUnit.INCH);
-        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-    });
+    public static double xoffset = -6.75;
+    public static double yoffset = 6.75;
 
-    public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
-        // The end constraints (timeoutConstraint etc.) that decide when FollowPathCommand and HoldPointCommand finish
-        // also go here, see https://pedropathing.com/docs/pathing/reference/endconstraints
+    public static PinpointConfig buildPinpointConfig() {
+        return new PinpointConfig(c -> {
+            c.name.set("pinpoint");
+            c.xPodOffset.set(xoffset);
+            c.yPodOffset.set(yoffset);
+            c.offsetUnits.set(DistanceUnit.INCH);
+            c.globalDistanceUnit.set(DistanceUnit.INCH);
+            c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
+            c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+            c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        });
+    }
 
-        Controller primaryTranslationalForward = Controller.proportional(0.3);
-        Controller secondaryTranslationalForward = Controller.proportional(0.1);
-        Controller primaryTranslationalLateral = Controller.proportional(0.3);
-        Controller secondaryTranslationalLateral = Controller.proportional(0.1);
+    public static PinpointConfig localizerConfig = buildPinpointConfig();
 
-        c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
-        c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
+    public static double TRANSLATIONAL_SWITCH_INCHES = 2.5;
+    public static double FWD_KP_PRIMARY = 0.3;
+    public static double FWD_KP_SECONDARY = 0.1;
+    public static double STRAFE_KP_PRIMARY = 0.3;
+    public static double STRAFE_KP_SECONDARY = 0.1;
 
-        c.coast.set(Controller.proportionalFeedforward(0.010978350889324107));
-        c.brake.set(Controller.proportionalFeedforward(0.008731598255925491));
+    public static double COAST_KV = 0.011;
+    public static double BRAKE_KV = 0.0087;
 
-        c.headingFeedback.set(Controller.proportional(5.258721785960744));
-        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.05642143125655298, 0.0063829525363003695));
+    public static double HEADING_KP = 5.26;
+    public static double HEADING_BRAKE_LINEAR = 0.056;
+    public static double HEADING_BRAKE_QUADRATIC = 0.0064;
 
-        c.linearBrakeCoefficients.set(Matrix.diag(0.10605894992901523, 0.08719146175596092));
-        c.quadraticBrakeCoefficients.set(Matrix.diag(0.0014663966976606565, 0.0013837064502458813));
+    public static double FWD_BRAKE_LINEAR = 0.106;
+    public static double STRAFE_BRAKE_LINEAR = 0.087;
+    public static double FWD_BRAKE_QUADRATIC = 0.00146;
+    public static double STRAFE_BRAKE_QUADRATIC = 0.00138;
 
-        c.maxAchievableForwardVelocity.set(72.72923108818539);
-        c.maxAchievableStrafeVelocity.set(52.34323936525474);
-        c.naturalForwardDeceleration.set(85.01144677379789);
-        c.naturalStrafeDeceleration.set(104.49787535782846);
-    });
+    public static double MAX_FWD_VELOCITY = 72.7;
+    public static double MAX_STRAFE_VELOCITY = 52.34;
+    public static double NATURAL_FWD_DECEL = 85.0;
+    public static double NATURAL_STRAFE_DECEL = 104.5;
+
+    public static ForesightConfig buildForesightConfig() {
+        return new ForesightConfig(c -> {
+            Controller primaryForward = Controller.proportional(FWD_KP_PRIMARY);
+            Controller secondaryForward = Controller.proportional(FWD_KP_SECONDARY);
+            Controller primaryLateral = Controller.proportional(STRAFE_KP_PRIMARY);
+            Controller secondaryLateral = Controller.proportional(STRAFE_KP_SECONDARY);
+
+            c.forwardTranslational.set(Controller.piecewise(secondaryForward).put(TRANSLATIONAL_SWITCH_INCHES, primaryForward));
+            c.strafeTranslational.set(Controller.piecewise(secondaryLateral).put(TRANSLATIONAL_SWITCH_INCHES, primaryLateral));
+
+            c.coast.set(Controller.proportionalFeedforward(COAST_KV));
+            c.brake.set(Controller.proportionalFeedforward(BRAKE_KV));
+
+            c.headingFeedback.set(Controller.proportional(HEADING_KP));
+            c.headingBrakeCoefficients.set(Vector2D.cartesian(HEADING_BRAKE_LINEAR, HEADING_BRAKE_QUADRATIC));
+
+            c.linearBrakeCoefficients.set(Matrix.diag(FWD_BRAKE_LINEAR, STRAFE_BRAKE_LINEAR));
+            c.quadraticBrakeCoefficients.set(Matrix.diag(FWD_BRAKE_QUADRATIC, STRAFE_BRAKE_QUADRATIC));
+
+            c.maxAchievableForwardVelocity.set(MAX_FWD_VELOCITY);
+            c.maxAchievableStrafeVelocity.set(MAX_STRAFE_VELOCITY);
+            c.naturalForwardDeceleration.set(NATURAL_FWD_DECEL);
+            c.naturalStrafeDeceleration.set(NATURAL_STRAFE_DECEL);
+        });
+    }
+
+    public static ForesightConfig foresightConfig = buildForesightConfig();
 
     public static Follower createFollower(HardwareMap hardwareMap) {
         return new Follower(
-                new PinpointLocalizer(hardwareMap, localizerConfig),
+                new PinpointLocalizer(hardwareMap, buildPinpointConfig()),
                 new Mecanum(hardwareMap, drivetrainConfig),
-                new Foresight(foresightConfig)
+                new Foresight(buildForesightConfig())
         );
     }
 }
