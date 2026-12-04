@@ -11,6 +11,7 @@ import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 
 import org.firstinspires.ftc.teamcode.commands.DrivetrainController;
 import org.firstinspires.ftc.teamcode.commands.IntakeTransfer;
+import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
 import org.firstinspires.ftc.teamcode.subsystems.Depollinator;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -127,13 +128,7 @@ public class TeleOpBindings {
         depollinateToggle.whileActiveOnce(new InstantCommand(depollinator::toggleDepollinate));
 
         // shooter
-        shooterForward.whileActiveContinuous(new FunctionalCommand(
-                () -> {},
-                () -> shooter.setVelocity(SHOOTER_DESIRED_RPM),
-                interrupted -> shooter.set(0),
-                () -> false,
-                shooter
-        ));
+        shooterForward.whileActiveContinuous(new SpoolShoot(shooter, transfer, SHOOTER_DESIRED_RPM));
         cycleBlockers.whileActiveOnce(new InstantCommand(shooter::toggleBlockers));
     }
 

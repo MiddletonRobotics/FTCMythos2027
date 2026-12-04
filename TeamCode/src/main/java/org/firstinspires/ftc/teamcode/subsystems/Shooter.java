@@ -101,26 +101,35 @@ public class Shooter extends SubsystemBase {
     public void blockersDown() {
         pollenBlockerDown();
         nectarBlockerDown();
-        areBlockersDown = false;
+        areBlockersDown = true;
     }
 
     public void blockersUp() {
         pollenBlockerUp();
         nectarBlockerUp();
-        areBlockersDown = true;
+        areBlockersDown = false;
     }
 
     public void toggleBlockers() {
         if (areBlockersDown) {
-            blockersDown();
-        } else {
             blockersUp();
+        } else {
+            blockersDown();
         }
+    }
+
+    public boolean getBlockersDown() {
+        return areBlockersDown;
     }
 
     public void setVelocity(double rpm) {
         double ticksPerSec = (rpm * shooter.getCPR()) / 60.0;
         shooter.setVelocity(ticksPerSec);
+    }
+
+    public double getRPM() {
+        double ticksPerSecond = shooter.getCorrectedVelocity();
+        return MotorMath.ticksPerSecondToRPM(ticksPerSecond, MotorMath.GoBildaMotor.RPM_6000);
     }
 
     public void set(double power) {
