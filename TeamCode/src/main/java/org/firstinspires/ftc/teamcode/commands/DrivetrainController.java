@@ -12,7 +12,7 @@ public class DrivetrainController extends CommandBase {
     private final DoubleSupplier forwardSupplier;
     private final DoubleSupplier strafeSupplier;
     private final DoubleSupplier rotationSupplier;
-    private final double headingOffset;
+    private final DoubleSupplier headingOffset;
 
     public DrivetrainController(
             Drivetrain subsystem,
@@ -20,6 +20,15 @@ public class DrivetrainController extends CommandBase {
             DoubleSupplier strafe,
             DoubleSupplier rotation,
             double headingOffset) {
+        this(subsystem, forward, strafe, rotation, () -> headingOffset);
+    }
+
+    public DrivetrainController(
+            Drivetrain subsystem,
+            DoubleSupplier forward,
+            DoubleSupplier strafe,
+            DoubleSupplier rotation,
+            DoubleSupplier headingOffset) {
 
         drivetrain = subsystem;
         forwardSupplier = forward;
@@ -36,7 +45,7 @@ public class DrivetrainController extends CommandBase {
                 forwardSupplier.getAsDouble(),
                 strafeSupplier.getAsDouble(),
                 rotationSupplier.getAsDouble(),
-                headingOffset
+                headingOffset.getAsDouble()
         );
     }
 }

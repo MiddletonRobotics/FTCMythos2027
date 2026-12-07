@@ -39,8 +39,8 @@ public class Constants {
                 c.manualBrakeMode.set(false);
             });
 
-    public static double xoffset = -6.75;
-    public static double yoffset = 6.75;
+    public static double xoffset = 6.83;
+    public static double yoffset = -5.70275590551181;
 
     public static PinpointConfig buildPinpointConfig() {
         return new PinpointConfig(c -> {

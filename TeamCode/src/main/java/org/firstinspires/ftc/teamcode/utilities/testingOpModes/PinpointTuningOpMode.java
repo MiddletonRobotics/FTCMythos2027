@@ -98,8 +98,10 @@ public class PinpointTuningOpMode extends LinearOpMode {
                 telem.addData("1. Push Forward", "X should increase. If decreasing -> set xPodDirection REVERSED");
                 telem.addData("2. Push Left", "Y should increase. If decreasing -> set yPodDirection REVERSED");
             } else if (currentMode == Mode.OFFSET_CALIBRATION) {
-                double calcXOffset = -pose.y() / 2.0;
-                double calcYOffset = -pose.x() / 2.0;
+                // The drift after a 180° spin measures the ERROR in the current offsets,
+                // so the correction is added to them (only equals the offset when they start at 0).
+                double calcXOffset = Constants.xoffset - pose.y() / 2.0;
+                double calcYOffset = Constants.yoffset - pose.x() / 2.0;
 
                 telem.addData("--- 180° ROTATION CALIBRATION ---", "");
                 telem.addData("Step 1", "Place robot at (0,0), press X to zero pose.");
