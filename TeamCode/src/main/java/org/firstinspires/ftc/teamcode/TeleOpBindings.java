@@ -124,7 +124,7 @@ public class TeleOpBindings {
         combinedIn.whileActiveContinuous(new IntakeTransfer(intake, transfer, -1));
         combinedOut.whileActiveContinuous(new IntakeTransfer(intake, transfer, 1));
 
-        // depolliate
+        // depollinate
         depollinateToggle.whileActiveOnce(new InstantCommand(depollinator::toggleDepollinate));
 
         // shooter

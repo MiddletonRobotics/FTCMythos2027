@@ -3,30 +3,24 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.acmerobotics.dashboard.config.Config;
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
+import com.seattlesolvers.solverslib.hardware.servos.ServoEx;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.utilities.MotorMath;
 
-import com.qualcomm.robotcore.hardware.VoltageSensor;
-import com.seattlesolvers.solverslib.hardware.servos.ServoEx;
-
 @Config
 @Configurable
 public class Shooter extends SubsystemBase {
-    private final Double SERVO_ANGLE = 90.0;
+    private static final MotorMath.GoBildaMotor SHOOTER_MOTOR = MotorMath.GoBildaMotor.RPM_6000;
 
-    private final MotorEx shooter;
-    private final ServoEx pollenBlocker;
-    private final ServoEx nectarBlocker;
-    private final Servo indicator;
-    private final VoltageSensor voltageSensor;
-    private final Telemetry telemetry;
-
-    private boolean areBlockersDown = true;
+    // blocker servo angles in degrees
+    public static double BLOCKER_UP_ANGLE = 90.0;
+    public static double BLOCKER_DOWN_ANGLE = 0.0;
 
     public static double kp = 0.25;
     public static double ki = 0.0;
@@ -35,27 +29,27 @@ public class Shooter extends SubsystemBase {
     public static double kv = 1.2;
 
     public static double nominalVoltage = 13.0;
+    public static double voltageReadIntervalMs = 500.0;
 
-    public enum LightState {
-        OFF(0.0),
-        WHITE(1.0),
-        RED(0.28),
-        BLUE(0.666),
-        PURPLE(0.722),
-        YELLOW(0.388);
+    private final MotorEx shooter;
+    private final ServoEx pollenBlocker;
+    private final ServoEx nectarBlocker;
+    private final VoltageSensor voltageSensor;
+    private final Telemetry telemetry;
 
-        public final double pwmValue;
-        LightState(double pwmValue) {
-            this.pwmValue = pwmValue;
-        }
-    }
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+    private double cachedVoltage;
+
+    private boolean areBlockersDown = true;
 
     public Shooter(final HardwareMap hMap, Telemetry telemetry) {
         shooter = new MotorEx(hMap, "shooter", Motor.GoBILDA.BARE);
         pollenBlocker = new ServoEx(hMap, "pollenBlocker", 0, 355);
         nectarBlocker = new ServoEx(hMap, "nectarBlocker", 0, 355);
-        indicator = hMap.get(Servo.class, "indicator");
         voltageSensor = hMap.voltageSensor.iterator().next();
+        cachedVoltage = voltageSensor.getVoltage();
+        voltageTimer.reset();
+        this.telemetry = telemetry;
 
         shooter.setRunMode(Motor.RunMode.VelocityControl);
 
@@ -63,39 +57,31 @@ public class Shooter extends SubsystemBase {
         setFeedforwardCoefficients(ks, kv);
 
         blockersUp();
-
-        this.telemetry = telemetry;
     }
 
+    @Override
     public void periodic() {
         setVeloCoefficients(kp, ki, kd);
         setFeedforwardCoefficients(ks, kv);
 
-        double ticksPerSecond = shooter.getCorrectedVelocity();
-        double rpm = MotorMath.ticksPerSecondToRPM(ticksPerSecond, MotorMath.GoBildaMotor.RPM_6000);
-
-        telemetry.addData("Shooter RPM", rpm);
+        telemetry.addData("Shooter RPM", getRPM());
         telemetry.addData("Blockers State", areBlockersDown ? "Down" : "Up");
     }
 
-    public void indicatorSet(LightState state) {
-        indicator.setPosition(state.pwmValue);
-    }
-
     public void pollenBlockerUp() {
-        pollenBlocker.set(SERVO_ANGLE);
+        pollenBlocker.set(BLOCKER_UP_ANGLE);
     }
 
     public void pollenBlockerDown() {
-        pollenBlocker.set(0);
+        pollenBlocker.set(BLOCKER_DOWN_ANGLE);
     }
 
     public void nectarBlockerUp() {
-        nectarBlocker.set(SERVO_ANGLE);
+        nectarBlocker.set(BLOCKER_UP_ANGLE);
     }
 
     public void nectarBlockerDown() {
-        nectarBlocker.set(0);
+        nectarBlocker.set(BLOCKER_DOWN_ANGLE);
     }
 
     public void blockersDown() {
@@ -123,13 +109,11 @@ public class Shooter extends SubsystemBase {
     }
 
     public void setVelocity(double rpm) {
-        double ticksPerSec = (rpm * shooter.getCPR()) / 60.0;
-        shooter.setVelocity(ticksPerSec);
+        shooter.setVelocity(MotorMath.rpmToTicksPerSecond(rpm, SHOOTER_MOTOR));
     }
 
     public double getRPM() {
-        double ticksPerSecond = shooter.getCorrectedVelocity();
-        return MotorMath.ticksPerSecondToRPM(ticksPerSecond, MotorMath.GoBildaMotor.RPM_6000);
+        return MotorMath.ticksPerSecondToRPM(shooter.getCorrectedVelocity(), SHOOTER_MOTOR);
     }
 
     public void set(double power) {
@@ -143,8 +127,16 @@ public class Shooter extends SubsystemBase {
     }
 
     public void setFeedforwardCoefficients(double ks, double kv) {
-        double currentVoltage = voltageSensor.getVoltage();
+        double currentVoltage = getVoltage();
         double voltageScale = (currentVoltage > 0 && nominalVoltage > 0) ? (nominalVoltage / currentVoltage) : 1.0;
         shooter.setFeedforwardCoefficients(ks, kv * voltageScale);
+    }
+
+    public double getVoltage() {
+        if (voltageTimer.milliseconds() >= voltageReadIntervalMs) {
+            cachedVoltage = voltageSensor.getVoltage();
+            voltageTimer.reset();
+        }
+        return cachedVoltage;
     }
 }

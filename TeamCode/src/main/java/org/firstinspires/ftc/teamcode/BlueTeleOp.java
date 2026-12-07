@@ -7,6 +7,7 @@ import com.seattlesolvers.solverslib.gamepad.GamepadEx;
 
 import org.firstinspires.ftc.teamcode.subsystems.Depollinator;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
+import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
@@ -20,7 +21,8 @@ public class BlueTeleOp extends CommandOpMode {
         Intake intake = new Intake(hardwareMap, telemetry);
         Depollinator depollinator = new Depollinator(hardwareMap, telemetry);
         Shooter shooter = new Shooter(hardwareMap, telemetry);
-        Transfer transfer = new Transfer(hardwareMap, intake, shooter, telemetry, false);
+        Indicator indicator = new Indicator(hardwareMap);
+        Transfer transfer = new Transfer(hardwareMap, intake, indicator, telemetry, false);
 
         if (PoseStorage.currentPose != null) {
             drivetrain.getFollower().setPose(PoseStorage.currentPose);

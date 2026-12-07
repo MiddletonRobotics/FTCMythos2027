@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import android.icu.text.SelectFormat;
-
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.hardware.SensorRevColorV3;
@@ -82,5 +80,3 @@ public class Intake extends SubsystemBase {
         }
     }
 }
-
-// 1900, 1150, 650
