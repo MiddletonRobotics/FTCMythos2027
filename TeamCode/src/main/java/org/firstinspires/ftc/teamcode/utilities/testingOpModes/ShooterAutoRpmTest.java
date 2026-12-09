@@ -37,10 +37,11 @@ import java.util.Deque;
  * Gamepad 2 bindings are the ones planned for TeleOp.
  *
  * Gamepad 1: sticks drive | LT intake+transfer in, LB out | A toggle nectar/pollen lane
+ *            X  fire mode: both lanes (default) / selected lane only
  *            RT spool + shoot (auto or fixed RPM)
  * Gamepad 2: A  auto-RPM on/off (off = ShooterTuning.FIXED_RPM)
  *            X  toggle which cell is up (starts in the match-start state)
- *            BACK reset pose to FieldConstants.RESET_* (robot placed on the known spot)
+ *            BACK reset pose to FieldConstants.resetX/resetY (robot on the zeroing tile)
  *            dpad left = target RED hive, dpad right = target BLUE hive
  *            dpad up/down  trim the CURRENT lane +/- 25 RPM
  *            B  clear shot log
@@ -56,12 +57,16 @@ public class ShooterAutoRpmTest extends CommandOpMode {
     private Transfer transfer;
     private Drivetrain drivetrain;
     private GamepadEx driver1;
+    private SpoolShoot spool;
     private final ShotSolver solver = new ShotSolver();
 
     private boolean red;
     private boolean scoringCellUp;
     private boolean autoRpm = true;
-    private ShotSolver.Solution sol;
+    private ShotSolver.Solution sol;          // lane in use (display)
+    private ShotSolver.Solution solNectar;
+    private ShotSolver.Solution solPollen;
+    private boolean fireBoth = true;          // match style: both lanes at once
 
     private boolean feeding = false;
     private final Deque<String> shotLog = new ArrayDeque<>();
@@ -105,10 +110,13 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 .whileActiveContinuous(new IntakeTransfer(intake, transfer, -1));
         new GamepadButton(driver1, GamepadKeys.Button.LEFT_BUMPER)
                 .whileActiveContinuous(new IntakeTransfer(intake, transfer, 1));
+        new GamepadButton(driver1, GamepadKeys.Button.X)
+                .whenPressed(new InstantCommand(() -> fireBoth = !fireBoth));
         new GamepadButton(driver1, GamepadKeys.Button.A)
                 .whenPressed(new InstantCommand(transfer::toggleTransferServo));
+        spool = new SpoolShoot(shooter, transfer, this::commandRpm, () -> fireBoth);
         new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1)
-                .whileActiveContinuous(new SpoolShoot(shooter, transfer, this::commandRpm));
+                .whileActiveContinuous(spool);
 
         // Driver 2
         new GamepadButton(driver2, GamepadKeys.Button.A)
@@ -140,8 +148,8 @@ public class ShooterAutoRpmTest extends CommandOpMode {
 
     private void resetPose() {
         drivetrain.getFollower().setPose(new Pose(
-                FieldConstants.RESET_X_IN,
-                FieldConstants.RESET_Y_IN,
+                FieldConstants.resetX(),
+                FieldConstants.resetY(),
                 Math.toRadians(FieldConstants.RESET_HEADING_DEG)));
     }
 
@@ -151,14 +159,20 @@ public class ShooterAutoRpmTest extends CommandOpMode {
     }
 
     private double commandRpm() {
-        return (autoRpm && sol != null) ? sol.rpm : ShooterTuning.FIXED_RPM;
+        if (!autoRpm || sol == null) return ShooterTuning.FIXED_RPM;
+        boolean both = spool.isScheduled() ? spool.isLockedBoth() : fireBoth;
+        // Both lanes share one flywheel: split the difference between the two lanes' RPMs
+        return both ? 0.5 * (solNectar.rpm + solPollen.rpm) : sol.rpm;
     }
 
     @Override
     public void run() {
         Pose pose = drivetrain.getFollower().pose();
-        boolean nectar = transfer.isNectar();
-        sol = solver.solve(pose, red, scoringCellUp, nectar);
+        // During a shot, use the lane SpoolShoot locked (the color sensor may switch mid-feed)
+        boolean nectar = spool.isScheduled() ? spool.isLockedNectar() : transfer.isNectar();
+        solNectar = solver.solve(pose, red, scoringCellUp, true);
+        solPollen = solver.solve(pose, red, scoringCellUp, false);
+        sol = nectar ? solNectar : solPollen;
 
         super.run();
 
@@ -166,7 +180,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 && !shooter.getBlockersDown();
         if (nowFeeding && !feeding) {
             shotLog.addFirst(String.format("%s %.1f in | cmd %.0f | act %.0f | brg %.1f deg | %s",
-                    nectar ? "NEC" : "POL", sol.distanceIn, commandRpm(), shooter.getRPM(),
+                    spool.isLockedBoth() ? "BOTH" : (nectar ? "NEC" : "POL"), sol.distanceIn, commandRpm(), shooter.getRPM(),
                     sol.bearingErrorDeg, autoRpm ? sol.status : "FIXED"));
             while (shotLog.size() > 6) shotLog.removeLast();
         }
@@ -175,6 +189,8 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         double[] shaft = ShotSolver.shaftXY(pose);
         ShotModel.Table t = solver.table(nectar);
         telem.addData("Auto RPM", autoRpm ? "ON" : "OFF (fixed)");
+        telem.addData("Fire mode (gp1 X)", fireBoth ? "BOTH lanes" : "selected lane only");
+        telem.addData("Lane RPMs", "nectar %.0f / pollen %.0f", solNectar.rpm, solPollen.rpm);
         telem.addData("Target", "%s hive, %s cell up (%.1f, %.1f) @ %.1f in high",
                 red ? "RED" : "BLUE", scoringCellUp ? "SCORING" : "AUDIENCE",
                 FieldConstants.hiveX(red), FieldConstants.upCellY(scoringCellUp),
@@ -183,7 +199,9 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         telem.addData("Shaft", "x %.1f  y %.1f", shaft[0], shaft[1]);
         telem.addData("Distance (shaft->cell)", "%.1f in", sol.distanceIn);
-        telem.addData("Bearing error (rear->cell)", "%.1f deg", sol.bearingErrorDeg);
+        // Both lanes: aim between the two wheels' paths
+        double bearing = fireBoth ? 0.5 * (solNectar.bearingErrorDeg + solPollen.bearingErrorDeg) : sol.bearingErrorDeg;
+        telem.addData("Bearing error (rear->cell)", "%.1f deg", bearing);
         telem.addData("Status", sol.status);
         telem.addData("Lane / k / trim", "%s / %.3f / %+.0f", nectar ? "NECTAR" : "POLLEN",
                 nectar ? ShooterTuning.K_NECTAR : ShooterTuning.K_POLLEN,

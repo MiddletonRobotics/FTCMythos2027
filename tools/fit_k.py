@@ -10,7 +10,7 @@ import math
 BALL       = "nectar"     # "nectar" (3.6 in) or "pollen" (2.8 in)
 RPM        = 4000         # encoder RPM when the ball leaves (or the setpoint, see note)
 LANDINGS_IN = [100, 102, 99, 101, 100]   # floor landing distances from the shaft, inches (>= 5 shots)
-HOOD_ANGLE = 30           # degrees, the "30" in the hood sketch
+HOOD_ANGLE = 20           # degrees: hood end angle above horizontal (launch = 90 - this)
 # ==============================================
 
 g, rho, Cd = 9.81, 1.2, 0.5

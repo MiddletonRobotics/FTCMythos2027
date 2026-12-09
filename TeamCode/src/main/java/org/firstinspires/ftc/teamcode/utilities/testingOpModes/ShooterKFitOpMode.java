@@ -35,7 +35,7 @@ import java.util.Deque;
  * Gamepad 1:
  *   sticks        drive (field-centric)
  *   left trigger  intake + transfer in      left bumper  out
- *   A             toggle nectar / pollen lane
+ *   A             toggle nectar / pollen lane     X  toggle fire mode (one lane / both)
  *   right trigger spool to TEST_RPM and feed when at speed
  *   dpad up/down  TEST_RPM +/- 100           B  clear shot log
  */
@@ -44,14 +44,19 @@ import java.util.Deque;
 @TeleOp(name = "Shooter K Fit", group = "Shooter Tuning")
 public class ShooterKFitOpMode extends CommandOpMode {
     public static double TEST_RPM = 4000;
+    // false = only the selected lane fires (use this for k-fit floor shots); true = both lanes at once
+    public static boolean FIRE_BOTH = false;
 
     private Telemetry telem;
     private Shooter shooter;
     private Transfer transfer;
     private Drivetrain drivetrain;
     private GamepadEx driver1;
+    private SpoolShoot spool;
 
     private boolean feeding = false;
+    private boolean feedNectar = false;
+    private boolean feedBoth = false;
     private double feedStartRpm = 0;
     private double feedMinRpm = 0;
     private final Deque<String> shotLog = new ArrayDeque<>();
@@ -85,11 +90,14 @@ public class ShooterKFitOpMode extends CommandOpMode {
                 .whileActiveContinuous(new IntakeTransfer(intake, transfer, -1));
         new GamepadButton(driver1, GamepadKeys.Button.LEFT_BUMPER)
                 .whileActiveContinuous(new IntakeTransfer(intake, transfer, 1));
+        new GamepadButton(driver1, GamepadKeys.Button.X)
+                .whenPressed(new InstantCommand(() -> FIRE_BOTH = !FIRE_BOTH));
         new GamepadButton(driver1, GamepadKeys.Button.A)
                 .whenPressed(new InstantCommand(transfer::toggleTransferServo));
 
+        spool = new SpoolShoot(shooter, transfer, () -> TEST_RPM, () -> FIRE_BOTH);
         new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1)
-                .whileActiveContinuous(new SpoolShoot(shooter, transfer, () -> TEST_RPM));
+                .whileActiveContinuous(spool);
 
         new GamepadButton(driver1, GamepadKeys.Button.DPAD_UP)
                 .whenPressed(new InstantCommand(() -> TEST_RPM = Math.min(6000, TEST_RPM + 100)));
@@ -107,13 +115,15 @@ public class ShooterKFitOpMode extends CommandOpMode {
         boolean nowFeeding = driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1
                 && !shooter.getBlockersDown();
         if (nowFeeding && !feeding) {
+            feedNectar = spool.isLockedNectar();
+            feedBoth = spool.isLockedBoth();
             feedStartRpm = rpm;
             feedMinRpm = rpm;
         } else if (nowFeeding) {
             feedMinRpm = Math.min(feedMinRpm, rpm);
         } else if (feeding) {
             shotLog.addFirst(String.format("%s set %.0f | start %.0f | min %.0f (dip %.1f%%)",
-                    transfer.isNectar() ? "NECTAR" : "POLLEN", TEST_RPM, feedStartRpm, feedMinRpm,
+                    feedBoth ? "BOTH" : (feedNectar ? "NECTAR" : "POLLEN"), TEST_RPM, feedStartRpm, feedMinRpm,
                     100.0 * (feedStartRpm - feedMinRpm) / Math.max(1, feedStartRpm)));
             while (shotLog.size() > 6) shotLog.removeLast();
         }
@@ -126,6 +136,7 @@ public class ShooterKFitOpMode extends CommandOpMode {
         telem.addData("Error RPM", "%.0f", rpm - TEST_RPM);
         telem.addData("Battery V", "%.2f", shooter.getVoltage());
         telem.addData("Lane", nectar ? "NECTAR" : "POLLEN");
+        telem.addData("Fire mode (gp1 X)", FIRE_BOTH ? "BOTH lanes" : "selected lane only");
         telem.addData("Model exit speed @ current k", "%.2f m/s (k=%.2f)",
                 ShotModel.v0FromRpm(TEST_RPM, k), k);
         telem.addData("Feeding", feeding);

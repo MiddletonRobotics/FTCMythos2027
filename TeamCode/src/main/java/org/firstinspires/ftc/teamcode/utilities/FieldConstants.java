@@ -8,27 +8,45 @@ import com.bylazar.configurables.annotations.Configurable;
  * alliance side; +x runs along the audience wall toward the blue alliance area, +y points away
  * from the audience (toward the "Scoring" side).
  *
- * Hive values come from the BIOBUZZ manual (9.6) and Figure 6-1 of the Event Field Setup Guide,
- * read off the drawing (about +/- 1 in). CELL_OFFSET_Y_IN and CELL_TARGET_HEIGHT_IN are
- * PLACEHOLDERS until measured on a real field.
+ * Hive values come from the official field CAD (see comments below).
  */
 @Config
 @Configurable
 public class FieldConstants {
-    // Hive centers (each hive is one seesaw with two cells)
-    public static double RED_HIVE_X_IN = 59.0;
-    public static double BLUE_HIVE_X_IN = 85.0;
-    public static double HIVE_PIVOT_Y_IN = 72.0;
+    // Up-cell opening centers, from the official field CAD (2026-12-08), measured from the
+    // audience-side red tile corner in real inches (the tiled field is 140.2 in, not 144).
+    // Each up cell's opening faces AWAY from the pivot and 30 deg above horizontal.
+    public static double RED_HIVE_X_IN = 57.36;
+    public static double BLUE_HIVE_X_IN = 82.84;   // red mirrored 180 deg about field center (not measured)
+    public static double HIVE_PIVOT_Y_IN = 70.10;   // field CAD, from tile corner (field is 140.2 in of tiles)
+    public static double HIVE_PIVOT_HEIGHT_IN = 43.95;   // field CAD; matches manual 9.6.1
 
-    // MEASURE: horizontal distance (along y) from the pivot axis to the center of the UP cell's opening
-    public static double CELL_OFFSET_Y_IN = 14.0;
-    // MEASURE: height above the tiles where the ball center should pass, i.e. the middle of the UP cell's opening
-    public static double CELL_TARGET_HEIGHT_IN = 47.0;
+    // Horizontal distance (along y) from the pivot axis to the up cell's opening centroid
+    public static double CELL_OFFSET_Y_IN = 16.41;
+    // Height of the up cell's opening centroid above the tiles (ball center aims here)
+    public static double CELL_TARGET_HEIGHT_IN = 58.42;
 
-    // Known spot for the pose-reset button (default = FourBallAuto start pose)
-    public static double RESET_X_IN = 133.5;
-    public static double RESET_Y_IN = 110.0;
-    public static double RESET_HEADING_DEG = 180.0;
+    // Audience-side tile edge (y = 0) to the first tile seam, measured in the field CAD (real inches)
+    public static double ZERO_SEAM_Y_IN = 23.2646;
+
+    // Odometry zeroing spot: tile x 0-1, y 1-2 (red-side wall, 2nd tile from the audience).
+    // Robot faces +x (heading 0) with its BACK against the red-side wall and its RIGHT side on the
+    // audience-side seam of that tile (y = ZERO_SEAM_Y_IN).
+    public static double RESET_HEADING_DEG = 0.0;
+    // MEASURE on the field: red-side wall inner face to the tile edge (x = 0). + = wall is outside the tiles
+    public static double WALL_GAP_IN = 0.0;
+    // Robot back face -> Pedro robot center (along robot x)
+    public static double ROBOT_BACK_TO_CENTER_IN = 202.0 / 25.4;   // frame is 404 x 404 mm (intake excluded)
+    // Robot right side face -> Pedro robot center (along robot y)
+    public static double ROBOT_RIGHT_TO_CENTER_IN = 202.0 / 25.4;  // frame is 404 x 404 mm
+
+    public static double resetX() {
+        return WALL_GAP_IN + ROBOT_BACK_TO_CENTER_IN;
+    }
+
+    public static double resetY() {
+        return ZERO_SEAM_Y_IN + ROBOT_RIGHT_TO_CENTER_IN;
+    }
 
     public static double hiveX(boolean red) {
         return red ? RED_HIVE_X_IN : BLUE_HIVE_X_IN;

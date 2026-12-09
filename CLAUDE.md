@@ -1,3 +1,44 @@
 # Rules for Claude in this repo
 
 - Never commit, push, or create branches. Leave all changes in the working tree; the user commits.
+
+## Field coordinates: real inches vs. 144-in system
+
+`TeamCode/.../utilities/FieldConstants.java` is in **real inches** (user's choice, 2026-12-08), measured in the official
+field CAD from the audience-side RED tile corner. The tiled field is 140.2 in (6 tiles x 23.367 in), not 144.
+Pedro x = CAD X (along audience wall, + toward blue), Pedro y = CAD Z (+ away from audience), height = CAD Y.
+
+If the user asks to switch to the 144-based system: multiply every field x/y position (including `ZERO_SEAM_Y_IN`) in
+FieldConstants by 144 / 140.2 = 1.027104. Do NOT scale heights (CELL_TARGET_HEIGHT_IN, HIVE_PIVOT_HEIGHT_IN) or
+robot dimensions (ROBOT_*_TO_CENTER_IN, WALL_GAP_IN, ShooterTuning shaft offsets). To switch back, divide instead.
+Warn the user: odometry measures real inches, so the 144 system puts the hive about 2 in off from where the robot
+measures it.
+
+Raw CAD measurements (real inches, from that tile corner), for redoing this from scratch:
+- Pivot axle center: height 43.95, y 70.10 (center distance to the axle face).
+- Red up cell (audience side, match-start tilt), bottom-left corner fillet of the opening:
+  center distance deltas X 48.3594, Y(height) 62.9799, Z 36.3615 (= foot of perpendicular onto the fillet axis);
+  minimum distance deltas X 47.7961, Y 53.6024, Z 50.9095 (nearest point on the fillet face).
+- Opening fillet centers: bottom corners 18.000 apart along X; bottom -> shoulder 6.25 in-plane
+  (Y 5.4127, Z 3.125); bottom -> apex X 9, Y 10.392, Z 6.0. Opening plane is 60 deg from horizontal, its normal
+  points 30 deg above horizontal away from the pivot; fillet radius about 1.0 in.
+- Derived up-cell opening centroid: red x 57.36, y 53.69, height 58.42. Blue assumed = red rotated 180 deg about
+  field center: x 82.84, y 86.51 (not measured).
+
+## Robot geometry
+
+- Frame footprint is exactly 404 x 404 mm (15.906 in square), not counting the intake that sticks out the front.
+  The Pedro robot center is taken as the center of that square (202 mm = 7.953 in to each face).
+- **Directions on the robot:** the intake is the FRONT. Left/right always mean as seen facing the intake direction
+  (standing behind the robot looking forward). Robot +x = front, +y = left in code.
+- The shooter fires out the back. Flywheel shaft is 166.56 mm (6.56 in) behind center,
+  292 mm above the floor. Pinpoint offsets in Constants.java: xoffset +6.83 (spin-test value; CAD said 7.70),
+  yoffset -5.70.
+- Flywheel shaft assembly (shaft, wheels, one flywheel weight, gear) weighs 0.504 kg. Inertia not measured;
+  rough estimate 1.5e-4 to 3.3e-4 kg m^2.
+- Shooter velocity loop (SolversLib MotorEx): power = (PID(error in ticks/s) + ks + kv * target ticks/s) /
+  achievable max ticks/s (about 2800 for a 6000 RPM goBILDA). Motor.setBuffer defaults to 0.9, which makes the
+  loop target 90% of the setpoint; Shooter sets it to 1.0.
+- Flywheels (robot CAD 2026-12-08): each 32 mm wide; outer faces 100 mm either side of center (measured 102 mm in
+  from a 404 mm side face, outer faces 200 mm apart) -> wheel centers at +/-84 mm, 168 mm apart. The nectar lane is on
+  the robot's LEFT, pollen on the RIGHT (ShooterTuning.NECTAR_LANE_LEFT_IN / POLLEN_LANE_LEFT_IN).

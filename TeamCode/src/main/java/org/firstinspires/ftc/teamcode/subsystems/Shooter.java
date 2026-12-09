@@ -22,11 +22,12 @@ public class Shooter extends SubsystemBase {
     public static double BLOCKER_UP_ANGLE = 90.0;
     public static double BLOCKER_DOWN_ANGLE = 0.0;
 
-    public static double kp = 0.25;
+    // NEEDS TO BE RETUNED!
+    public static double kp = 0.0;
     public static double ki = 0.0;
     public static double kd = 0.0;
     public static double ks = 0.0;
-    public static double kv = 1.2;
+    public static double kv = 1.0;
 
     public static double nominalVoltage = 13.0;
     public static double voltageReadIntervalMs = 500.0;
@@ -52,6 +53,9 @@ public class Shooter extends SubsystemBase {
         this.telemetry = telemetry;
 
         shooter.setRunMode(Motor.RunMode.VelocityControl);
+        // SolversLib defaults to 0.9: the velocity loop would target 90% of the RPM passed to
+        // setVelocity
+        shooter.setBuffer(1.0);
 
         setVeloCoefficients(kp, ki, kd);
         setFeedforwardCoefficients(ks, kv);
@@ -96,6 +100,16 @@ public class Shooter extends SubsystemBase {
         areBlockersDown = false;
     }
 
+    /** Opens only one lane's blocker (the other stays as it is). */
+    public void laneBlockerUp(boolean nectar) {
+        if (nectar) {
+            nectarBlockerUp();
+        } else {
+            pollenBlockerUp();
+        }
+        areBlockersDown = false;
+    }
+
     public void toggleBlockers() {
         if (areBlockersDown) {
             blockersUp();
@@ -128,7 +142,8 @@ public class Shooter extends SubsystemBase {
 
     public void setFeedforwardCoefficients(double ks, double kv) {
         double currentVoltage = getVoltage();
-        double voltageScale = (currentVoltage > 0 && nominalVoltage > 0) ? (nominalVoltage / currentVoltage) : 1.0;
+        double voltageScale =
+                (currentVoltage > 0 && nominalVoltage > 0) ? (nominalVoltage / currentVoltage) : 1.0;
         shooter.setFeedforwardCoefficients(ks, kv * voltageScale);
     }
 

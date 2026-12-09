@@ -9,7 +9,8 @@ import com.pedropathing.math.Pose;
 public class ShotSolver {
     private static final double IN_TO_M = 0.0254;
 
-    public enum Status { OK, TOO_CLOSE, TOO_FAR, NO_TABLE }
+    // WRONG_SIDE: shooter is on the pivot's far side from the up cell; its opening faces away from you
+    public enum Status { OK, TOO_CLOSE, TOO_FAR, WRONG_SIDE, NO_TABLE }
 
     public static final class Solution {
         public final double distanceIn;       // shaft to up-cell opening, horizontal
@@ -66,8 +67,13 @@ public class ShotSolver {
 
     /** Shaft position on the field (inches) for a robot pose. */
     public static double[] shaftXY(Pose robot) {
+        return shaftXY(robot, 0.0);
+    }
+
+    /** Point on the shaft under one lane's wheel (laneLeftIn = that wheel's sideways offset, +left). */
+    public static double[] shaftXY(Pose robot, double laneLeftIn) {
         double h = robot.heading();
-        double f = ShooterTuning.SHAFT_FORWARD_IN, l = ShooterTuning.SHAFT_LEFT_IN;
+        double f = ShooterTuning.SHAFT_FORWARD_IN, l = ShooterTuning.SHAFT_LEFT_IN + laneLeftIn;
         return new double[]{
                 robot.x() + f * Math.cos(h) - l * Math.sin(h),
                 robot.y() + f * Math.sin(h) + l * Math.cos(h)
@@ -76,7 +82,7 @@ public class ShotSolver {
 
     public Solution solve(Pose robot, boolean red, boolean scoringCellUp, boolean nectar) {
         ShotModel.Table t = table(nectar);
-        double[] shaft = shaftXY(robot);
+        double[] shaft = shaftXY(robot, nectar ? ShooterTuning.NECTAR_LANE_LEFT_IN : ShooterTuning.POLLEN_LANE_LEFT_IN);
         double dx = FieldConstants.hiveX(red) - shaft[0];
         double dy = FieldConstants.upCellY(scoringCellUp) - shaft[1];
         double distIn = Math.hypot(dx, dy);
@@ -107,6 +113,8 @@ public class ShotSolver {
             if (rpm > ShooterTuning.MAX_RPM) status = Status.TOO_FAR;
         }
         rpm = Math.max(ShooterTuning.MIN_RPM, Math.min(ShooterTuning.MAX_RPM, rpm));
+        double side = (shaft[1] - FieldConstants.HIVE_PIVOT_Y_IN) * (scoringCellUp ? 1 : -1);
+        if (status == Status.OK && side < 0) status = Status.WRONG_SIDE;
         return new Solution(distIn, bearingErr, v0, rpm, status);
     }
 

@@ -15,15 +15,19 @@ public class ShooterTuning {
     public static double TRIM_NECTAR_RPM = 0.0;
     public static double TRIM_POLLEN_RPM = 0.0;
 
-    public static double MAX_RPM = 4000.0;     // the flywheel cannot hold more
+    public static double MAX_RPM = 5000.0;     // tested 2026-12-08: holds 5000
     public static double MIN_RPM = 1500.0;
     public static double FIXED_RPM = 3400.0;   // used when auto-RPM is off
 
     // Flywheel shaft relative to the Pedro robot center (inches, +forward = intake side, +left)
     public static double SHAFT_FORWARD_IN = -6.56;
     public static double SHAFT_LEFT_IN = 0.0;
+    // Each lane's wheel center, sideways from the robot center (+left). Robot CAD 2026-12-08: wheel outer faces
+    // 100 mm from center, wheels 32 mm wide -> centers at +/-84 mm. Nectar lane is on the LEFT (user, 2026-12-08).
+    public static double NECTAR_LANE_LEFT_IN = 84.0 / 25.4;
+    public static double POLLEN_LANE_LEFT_IN = -84.0 / 25.4;
     public static double SHAFT_HEIGHT_M = 0.292;
-    public static double HOOD_ANGLE_DEG = 30.0;
+    public static double HOOD_ANGLE_DEG = 20.0;   // hood end angle above horizontal; launch = 90 - this
 
     // Model sweep limit (m/s); only needs to exceed what MAX_RPM can produce
     public static double V0_SWEEP_MAX = 10.0;

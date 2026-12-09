@@ -7,6 +7,7 @@ import com.seattlesolvers.solverslib.command.CommandBase;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 @Config
@@ -19,22 +20,44 @@ public class SpoolShoot extends CommandBase {
     private final Shooter shooter;
     private final Transfer transfer;
     private final DoubleSupplier desiredRPM;
+    private final BooleanSupplier bothLanes;
+    // Lane / mode are locked when the trigger is pressed, so the color sensor can't switch them mid-feed
+    private boolean lockedNectar;
+    private boolean lockedBoth;
 
     public SpoolShoot(Shooter shooter, Transfer transfer, double desiredRPM) {
-        this(shooter, transfer, () -> desiredRPM);
+        this(shooter, transfer, () -> desiredRPM, () -> false);
+    }
+
+    public SpoolShoot(Shooter shooter, Transfer transfer, DoubleSupplier desiredRPM) {
+        this(shooter, transfer, desiredRPM, () -> false);
     }
 
     /** RPM is re-read every loop, so it can follow the robot's distance to the target. */
-    public SpoolShoot(Shooter shooter, Transfer transfer, DoubleSupplier desiredRPM) {
+    /** bothLanes true = open both blockers and feed both lanes at once (match style). */
+    public SpoolShoot(Shooter shooter, Transfer transfer, DoubleSupplier desiredRPM, BooleanSupplier bothLanes) {
         this.shooter = shooter;
         this.transfer = transfer;
         this.desiredRPM = desiredRPM;
+        this.bothLanes = bothLanes;
 
         addRequirements(shooter, transfer);
     }
 
+    /** Lane this shot feeds (valid while the command is scheduled). */
+    public boolean isLockedNectar() {
+        return lockedNectar;
+    }
+
+    /** True if this shot feeds both lanes (valid while the command is scheduled). */
+    public boolean isLockedBoth() {
+        return lockedBoth;
+    }
+
     @Override
     public void initialize() {
+        lockedNectar = transfer.isNectar();
+        lockedBoth = bothLanes.getAsBoolean();
         if (!shooter.getBlockersDown()) {
             shooter.blockersDown();
         }
@@ -49,8 +72,19 @@ public class SpoolShoot extends CommandBase {
 
         double currentRPM = shooter.getRPM();
         if (currentRPM >= target - RPM_TOLERANCE_LOW && currentRPM <= target + RPM_TOLERANCE_HIGH) {
-            shooter.blockersUp();
-            transfer.setTransferMotors(-1);
+            if (lockedBoth) {
+                shooter.blockersUp();
+                transfer.setTransferMotors(-1);
+            } else if (lockedNectar) {
+                // Only the locked lane: its blocker opens and its transfer motor feeds
+                shooter.laneBlockerUp(true);
+                transfer.setNectarMotor(-1);
+                transfer.setPollenMotor(0);
+            } else {
+                shooter.laneBlockerUp(false);
+                transfer.setPollenMotor(-1);
+                transfer.setNectarMotor(0);
+            }
         } else {
             transfer.setTransferMotors(0);
         }
