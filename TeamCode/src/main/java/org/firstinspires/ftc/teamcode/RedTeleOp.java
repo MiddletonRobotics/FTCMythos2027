@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
+import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
 import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 
 @TeleOp(name = "RedTeleOp", group = "TeleOp")
@@ -27,8 +28,11 @@ public class RedTeleOp extends CommandOpMode {
         if (PoseStorage.currentPose != null) {
             drivetrain.getFollower().setPose(PoseStorage.currentPose);
         } else {
-            drivetrain.getFollower().setPose(new Pose(0, 0, Math.toRadians(180)));
+            // No auto ran: assume the robot sits on the red zeroing tile (same pose as ShooterAutoRpmTest's reset)
+            drivetrain.getFollower().setPose(FieldConstants.startPose(true));
         }
+        // Use the auto's pose once; a later teleop without an auto falls back to the start pose
+        PoseStorage.currentPose = null;
 
         GamepadEx driver1 = new GamepadEx(gamepad1);
         GamepadEx driver2 = new GamepadEx(gamepad2);

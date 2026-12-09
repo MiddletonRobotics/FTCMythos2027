@@ -42,3 +42,37 @@ Raw CAD measurements (real inches, from that tile corner), for redoing this from
 - Flywheels (robot CAD 2026-12-08): each 32 mm wide; outer faces 100 mm either side of center (measured 102 mm in
   from a 404 mm side face, outer faces 200 mm apart) -> wheel centers at +/-84 mm, 168 mm apart. The nectar lane is on
   the robot's LEFT, pollen on the RIGHT (ShooterTuning.NECTAR_LANE_LEFT_IN / POLLEN_LANE_LEFT_IN).
+
+## Autos: alliance handling and converting Pedro visualizer code
+
+Every auto is written ONCE in RED coordinates, exactly as the Pedro visualizer gives them (degrees); the user makes
+all autos for the red side (decided 2026-12-09). Auto numbers are on the visualizer's 144-in field and work as-is
+on the robot: NEVER rescale them to 140.2 or otherwise alter them. Each auto runs on either alliance: blue = red
+rotated 180 deg about the 144-in field center: x -> 144 - x, y -> 144 - y, heading + 180
+(`FieldConstants.forAlliance(..., FieldConstants.PEDRO_FIELD_WIDTH_IN)`). The 4-argument `forAlliance` flips on the
+real 140.2-in field and is only for the teleop default pose. The field is rotationally symmetric, NOT mirrored;
+never use x -> W - x alone.
+If the user ever hands over a BLUE-side export, flip its numbers to red once (x -> 144 - x, y -> 144 - y,
+heading - 180) before pasting them in; nothing else about the numbers changes.
+
+Each auto is three files in `TeamCode/.../autonomous/`:
+- `<Name>Auto.java`: `public abstract class <Name>Auto extends LinearOpMode`, no `@Autonomous`, constructor
+  `protected <Name>Auto(boolean red)`, plus `private Pose p(x, y, h) { return FieldConstants.forAlliance(x, y, h, red, FieldConstants.PEDRO_FIELD_WIDTH_IN); }`.
+- `Red<Name>Auto.java` / `Blue<Name>Auto.java`: `@Autonomous(name = "Red <Name>" / "Blue <Name>", group = "Autonomous")`,
+  body is only a constructor calling `super(true)` / `super(false)`.
+See `FourBallAuto` / `RedFourBallAuto` / `BlueFourBallAuto` as the reference.
+
+Converting the visualizer's "copy full code" export into that:
+1. Package `org.firstinspires.ftc.teamcode.autonomous`; class name `<Name>Auto`, made abstract; drop `@Autonomous`.
+2. Imports: add `org.firstinspires.ftc.teamcode.pedroPathing.Constants`, `...utilities.FieldConstants`,
+   `...utilities.PoseStorage`; drop `PoseFactory` and the `Autonomous` import. Keep any static `Paths.*` /
+   `Commands.*` imports the paths or routine use.
+3. Poses: replace `private final Pose a = poseFactory.of(x, y, h);` with a `private final Pose a;` field and
+   `a = p(x, y, h);` inside the constructor, AFTER `this.red = red;`. Copy the numbers verbatim (they are red).
+   Do not use field initializers for poses: they run before the constructor body sets `red`.
+4. `Constants.create(hardwareMap)` -> `Constants.createFollower(hardwareMap)`.
+5. In the `opModeIsActive()` loop, right after `Scheduler.execute();`, add `PoseStorage.currentPose = follower.pose();`
+   (teleop picks it up, then clears it), and `telemetry.addData("Alliance", red ? "RED" : "BLUE");`.
+6. Path methods (`Paths.line/curve(...)...`) and `autoRoutine()` stay unchanged.
+7. Add the Red/Blue subclasses. After a new visualizer export of an existing auto, only the numbers in the
+   constructor change.

@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.autonomous;
 
 import com.pedropathing.api.Paths;
 
-import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
@@ -11,25 +10,39 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
 import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 
-@Autonomous(name = "FourBallAuto", group = "Autonomous")
-public class FourBallAuto extends LinearOpMode {
+/**
+ * Four ball auto, written once in RED coordinates (degrees, from the Pedro visualizer). The blue version is the same path
+ * rotated 180 deg about the field center. Run it through RedFourBallAuto / BlueFourBallAuto.
+ */
+public abstract class FourBallAuto extends LinearOpMode {
+
+    private final boolean red;
+    private final Pose start;
+    private final Pose point14BallStandard;
+    private final Pose point14BallStandardControl1;
 
     private Follower follower;
 
-    private final PoseFactory poseFactory = PoseFactory.degrees();
+    protected FourBallAuto(boolean red) {
+        this.red = red;
+        start = p(10.5, 34, 0);
+        point14BallStandard = p(60, 16.5, 90);
+        point14BallStandardControl1 = p(38, 8, 180);
+    }
 
-    private final Pose start = poseFactory.of(133.5, 110, 180);
-    private final Pose point14BallStandard = poseFactory.of(84, 127.5, 270);
-    private final Pose point14BallStandardControl1 = poseFactory.of(106, 136, 0);
+    /** Red-coordinate pose (degrees, as the Pedro visualizer gives it) -> this auto's alliance. */
+    private Pose p(double x, double y, double headingDeg) {
+        return FieldConstants.forAlliance(x, y, headingDeg, red, FieldConstants.PEDRO_FIELD_WIDTH_IN);
+    }
 
     // Autonomous routine
     public Command autoRoutine() {
@@ -53,7 +66,8 @@ public class FourBallAuto extends LinearOpMode {
         // from moving it after INIT is visible before START
         while (opModeInInit()) {
             follower.update();
-            telemetry.addLine("INIT - expected start: x 133.5, y 110, heading 180");
+            telemetry.addLine(String.format("INIT %s - expected start: x %.1f, y %.1f, heading %.0f",
+                    red ? "RED" : "BLUE", start.x(), start.y(), Math.toDegrees(start.heading())));
             addPoseTelemetry();
             telemetry.update();
         }
