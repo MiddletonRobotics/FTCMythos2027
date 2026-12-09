@@ -49,22 +49,24 @@ Every auto is written ONCE in RED coordinates, exactly as the Pedro visualizer g
 all autos for the red side (decided 2026-12-09). Auto numbers are on the visualizer's 144-in field and work as-is
 on the robot: NEVER rescale them to 140.2 or otherwise alter them. Each auto runs on either alliance: blue = red
 rotated 180 deg about the 144-in field center: x -> 144 - x, y -> 144 - y, heading + 180
-(`FieldConstants.forAlliance(..., FieldConstants.PEDRO_FIELD_WIDTH_IN)`). The 4-argument `forAlliance` flips on the
-real 140.2-in field and is only for the teleop default pose. The field is rotationally symmetric, NOT mirrored;
+(`utilities/AlliancePoses.forAlliance(x, y, h, red)`, which flips on `AlliancePoses.PEDRO_FIELD_WIDTH_IN` = 144).
+The 5-argument overload takes a field width; only `FieldConstants.startPose` (teleop default pose) uses it, with the
+real 140.2-in `FieldConstants.FIELD_WIDTH_IN`. The field is rotationally symmetric, NOT mirrored;
 never use x -> W - x alone.
 If the user ever hands over a BLUE-side export, flip its numbers to red once (x -> 144 - x, y -> 144 - y,
 heading - 180) before pasting them in; nothing else about the numbers changes.
 
 Each auto is three files in `TeamCode/.../autonomous/`:
 - `<Name>Auto.java`: `public abstract class <Name>Auto extends LinearOpMode`, no `@Autonomous`, constructor
-  `protected <Name>Auto(boolean red)`, plus `private Pose p(x, y, h) { return FieldConstants.forAlliance(x, y, h, red, FieldConstants.PEDRO_FIELD_WIDTH_IN); }`.
+  `protected <Name>Auto(boolean red)`, plus `private Pose p(x, y, h) { return AlliancePoses.forAlliance(x, y, h, red); }`.
+  Keep autos as separate files (user's choice); no shared auto base class.
 - `Red<Name>Auto.java` / `Blue<Name>Auto.java`: `@Autonomous(name = "Red <Name>" / "Blue <Name>", group = "Autonomous")`,
   body is only a constructor calling `super(true)` / `super(false)`.
 See `FourBallAuto` / `RedFourBallAuto` / `BlueFourBallAuto` as the reference.
 
 Converting the visualizer's "copy full code" export into that:
 1. Package `org.firstinspires.ftc.teamcode.autonomous`; class name `<Name>Auto`, made abstract; drop `@Autonomous`.
-2. Imports: add `org.firstinspires.ftc.teamcode.pedroPathing.Constants`, `...utilities.FieldConstants`,
+2. Imports: add `org.firstinspires.ftc.teamcode.pedroPathing.Constants`, `...utilities.AlliancePoses`,
    `...utilities.PoseStorage`; drop `PoseFactory` and the `Autonomous` import. Keep any static `Paths.*` /
    `Commands.*` imports the paths or routine use.
 3. Poses: replace `private final Pose a = poseFactory.of(x, y, h);` with a `private final Pose a;` field and

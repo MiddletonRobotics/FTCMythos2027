@@ -16,7 +16,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
-import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
+import org.firstinspires.ftc.teamcode.utilities.AlliancePoses;
 import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 
 /**
@@ -41,7 +41,7 @@ public abstract class FourBallAuto extends LinearOpMode {
 
     /** Red-coordinate pose (degrees, as the Pedro visualizer gives it) -> this auto's alliance. */
     private Pose p(double x, double y, double headingDeg) {
-        return FieldConstants.forAlliance(x, y, headingDeg, red, FieldConstants.PEDRO_FIELD_WIDTH_IN);
+        return AlliancePoses.forAlliance(x, y, headingDeg, red);
     }
 
     // Autonomous routine

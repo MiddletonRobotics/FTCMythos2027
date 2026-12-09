@@ -51,27 +51,10 @@ public class FieldConstants {
 
     // Tiled field size (6 tiles x 23.367 in, real inches). Blue = red rotated 180 deg about the field center.
     public static double FIELD_WIDTH_IN = 140.2;
-    // Field size the Pedro visualizer uses. Auto paths are drawn there, so autos flip on this width.
-    public static double PEDRO_FIELD_WIDTH_IN = 144.0;
-
-    /**
-     * A pose given in RED coordinates (degrees, real inches), returned for the requested alliance.
-     * Blue = red rotated 180 deg about the field center: x -> W - x, y -> W - y, heading + 180.
-     */
-    public static Pose forAlliance(double x, double y, double headingDeg, boolean red) {
-        return forAlliance(x, y, headingDeg, red, FIELD_WIDTH_IN);
-    }
-
-    /** Same flip on a field of the given width (autos pass PEDRO_FIELD_WIDTH_IN). */
-    public static Pose forAlliance(double x, double y, double headingDeg, boolean red, double fieldWidthIn) {
-        if (red) return new Pose(x, y, Math.toRadians(headingDeg));
-        double h = ((headingDeg + 180.0) % 360.0 + 360.0) % 360.0;
-        return new Pose(fieldWidthIn - x, fieldWidthIn - y, Math.toRadians(h));
-    }
 
     /** Starting pose when no auto ran: the red zeroing pose, rotated 180 deg about the field center for blue. */
     public static Pose startPose(boolean red) {
-        return forAlliance(resetX(), resetY(), RESET_HEADING_DEG, red);
+        return AlliancePoses.forAlliance(resetX(), resetY(), RESET_HEADING_DEG, red, FIELD_WIDTH_IN);
     }
 
     public static double hiveX(boolean red) {
