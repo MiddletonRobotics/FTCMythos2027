@@ -8,7 +8,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Depollinator extends SubsystemBase {
     private static final double DEFLOWER_ANGLE = 0.0;
-    private static final double BACK_ANGLE = 90.0;
+    private static final double BACK_ANGLE = 150.0;
 
     private final ServoEx leftDeflower;
     private final ServoEx rightDeflower;
@@ -31,14 +31,14 @@ public class Depollinator extends SubsystemBase {
     }
 
     public void depollinate() {
-        leftDeflower.set(BACK_ANGLE);
-        rightDeflower.set(DEFLOWER_ANGLE);
+        leftDeflower.set(DEFLOWER_ANGLE);
+        rightDeflower.set(BACK_ANGLE);
         isDeployed = true;
     }
 
     public void depollinateBack() {
-        leftDeflower.set(DEFLOWER_ANGLE);
-        rightDeflower.set(BACK_ANGLE);
+        leftDeflower.set(BACK_ANGLE);
+        rightDeflower.set(DEFLOWER_ANGLE);
         isDeployed = false;
     }
 

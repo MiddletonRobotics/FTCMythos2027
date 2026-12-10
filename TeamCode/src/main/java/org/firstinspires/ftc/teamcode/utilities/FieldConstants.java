@@ -31,18 +31,17 @@ public class FieldConstants {
     public static double ZERO_SEAM_Y_IN = 23.2646;
 
     // Odometry zeroing spot: tile x 0-1, y 1-2 (red-side wall, 2nd tile from the audience).
-    // Robot faces +x (heading 0) with its BACK against the red-side wall and its RIGHT side on the
-    // audience-side seam of that tile (y = ZERO_SEAM_Y_IN).
+    // Robot faces +x (heading 0). Bumpers are aligned to TILE EDGES, never walls (our walls are not
+    // standard): BACK on the red-side tile edge (x = 0), RIGHT side on that tile's audience-side seam
+    // (y = ZERO_SEAM_Y_IN). Tile edge = the straight edge, ignoring the interlocking tabs.
     public static double RESET_HEADING_DEG = 0.0;
-    // MEASURE on the field: red-side wall inner face to the tile edge (x = 0). + = wall is outside the tiles
-    public static double WALL_GAP_IN = 0.0;
     // Robot back face -> Pedro robot center (along robot x)
     public static double ROBOT_BACK_TO_CENTER_IN = 202.0 / 25.4;   // frame is 404 x 404 mm (intake excluded)
     // Robot right side face -> Pedro robot center (along robot y)
     public static double ROBOT_RIGHT_TO_CENTER_IN = 202.0 / 25.4;  // frame is 404 x 404 mm
 
     public static double resetX() {
-        return WALL_GAP_IN + ROBOT_BACK_TO_CENTER_IN;
+        return ROBOT_BACK_TO_CENTER_IN;
     }
 
     public static double resetY() {

@@ -98,7 +98,8 @@ public class ShotSolver {
             return new Solution(distIn, bearingErr, Double.NaN, ShooterTuning.FIXED_RPM, Status.NO_TABLE);
         }
 
-        double d = distIn * IN_TO_M;
+        // Aim as if the hive were the lane's DISTANCE_TRIM_*_IN closer (negative) or farther (positive)
+        double d = Math.max(0.0, distIn + (nectar ? ShooterTuning.DISTANCE_TRIM_NECTAR_IN : ShooterTuning.DISTANCE_TRIM_POLLEN_IN)) * IN_TO_M;
         Status status = Status.OK;
         double v0 = t.v0For(d);
         double rpm;

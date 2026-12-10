@@ -16,6 +16,9 @@ import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 
 @TeleOp(name = "RedTeleOp", group = "TeleOp")
 public class RedTeleOp extends CommandOpMode {
+    private Drivetrain drivetrain;
+    private String poseSource;
+
     @Override
     public void initialize() {
         Drivetrain drivetrain = new Drivetrain(hardwareMap);
@@ -25,14 +28,17 @@ public class RedTeleOp extends CommandOpMode {
         Indicator indicator = new Indicator(hardwareMap);
         Transfer transfer = new Transfer(hardwareMap, intake, indicator, telemetry, true);
 
-        if (PoseStorage.currentPose != null) {
-            drivetrain.getFollower().setPose(PoseStorage.currentPose);
+        // Only a pose from a RED auto counts; anything else (no auto, or a leftover blue one) uses the start pose
+        Pose autoPose = PoseStorage.take(true);
+        if (autoPose != null) {
+            drivetrain.getFollower().setPose(autoPose);
+            poseSource = "red auto";
         } else {
-            // No auto ran: assume the robot sits on the red zeroing tile (same pose as ShooterAutoRpmTest's reset)
+            // Assume the robot sits on the red zeroing tile (same pose as ShooterAutoRpmTest's reset)
             drivetrain.getFollower().setPose(FieldConstants.startPose(true));
+            poseSource = "red start tile";
         }
-        // Use the auto's pose once; a later teleop without an auto falls back to the start pose
-        PoseStorage.currentPose = null;
+        this.drivetrain = drivetrain;
 
         GamepadEx driver1 = new GamepadEx(gamepad1);
         GamepadEx driver2 = new GamepadEx(gamepad2);
@@ -46,6 +52,9 @@ public class RedTeleOp extends CommandOpMode {
     @Override
     public void run() {
         super.run();
+        Pose pose = drivetrain.getFollower().pose();
+        telemetry.addData("Pose source", poseSource);
+        telemetry.addData("Pose", "x %.1f, y %.1f, heading %.0f deg", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         telemetry.update();
     }
 }

@@ -1,6 +1,9 @@
 # Rules for Claude in this repo
 
 - Never commit, push, or create branches. Leave all changes in the working tree; the user commits.
+- Keep guides, checklists, test-day plans and similar notes LOCAL: write them under `tools/` (as `.md`) or `local/`,
+  both gitignored. Never `git add` them, never add them to a tracked file, and never put them anywhere tracked.
+  If one shows up in `git status` as untracked outside those folders, tell the user instead of staging it.
 
 ## Field coordinates: real inches vs. 144-in system
 
@@ -10,7 +13,7 @@ Pedro x = CAD X (along audience wall, + toward blue), Pedro y = CAD Z (+ away fr
 
 If the user asks to switch to the 144-based system: multiply every field x/y position (including `ZERO_SEAM_Y_IN`) in
 FieldConstants by 144 / 140.2 = 1.027104. Do NOT scale heights (CELL_TARGET_HEIGHT_IN, HIVE_PIVOT_HEIGHT_IN) or
-robot dimensions (ROBOT_*_TO_CENTER_IN, WALL_GAP_IN, ShooterTuning shaft offsets). To switch back, divide instead.
+robot dimensions (ROBOT_*_TO_CENTER_IN, ShooterTuning shaft offsets). To switch back, divide instead.
 Warn the user: odometry measures real inches, so the 144 system puts the hive about 2 in off from where the robot
 measures it.
 
@@ -24,6 +27,9 @@ Raw CAD measurements (real inches, from that tile corner), for redoing this from
   points 30 deg above horizontal away from the pivot; fillet radius about 1.0 in.
 - Derived up-cell opening centroid: red x 57.36, y 53.69, height 58.42. Blue assumed = red rotated 180 deg about
   field center: x 82.84, y 86.51 (not measured).
+
+- The team's field walls are NOT standard (differ from CAD and the manual). Never reference walls for positions;
+  the robot is always aligned by its bumpers to tile edges (the straight edge, ignoring the interlocking tabs).
 
 ## Robot geometry
 
@@ -39,9 +45,26 @@ Raw CAD measurements (real inches, from that tile corner), for redoing this from
 - Shooter velocity loop (SolversLib MotorEx): power = (PID(error in ticks/s) + ks + kv * target ticks/s) /
   achievable max ticks/s (about 2800 for a 6000 RPM goBILDA). Motor.setBuffer defaults to 0.9, which makes the
   loop target 90% of the setpoint; Shooter sets it to 1.0.
+  SolversLib's ki is useless here (integral sum clamped to +-1 tick*s), so Shooter passes ki = 0 to the library and
+  runs its own integral as a setpoint bias (Shooter.ki, I_ZONE_RPM, I_MAX_RPM) to hold speed during rapid fire.
 - Flywheels (robot CAD 2026-12-08): each 32 mm wide; outer faces 100 mm either side of center (measured 102 mm in
   from a 404 mm side face, outer faces 200 mm apart) -> wheel centers at +/-84 mm, 168 mm apart. The nectar lane is on
   the robot's LEFT, pollen on the RIGHT (ShooterTuning.NECTAR_LANE_LEFT_IN / POLLEN_LANE_LEFT_IN).
+
+## Known open issue: slow shots (parked 2026-12-09, user's call; reopen only if the user brings it up)
+
+Floor-shot tests (20 deg hood, landings measured from the flywheel shaft) show two groups of shots. Most are "fast"
+(k about 0.45, used for K_NECTAR / K_POLLEN). At 3500 RPM and above, about 30-50% come out about 15% slower
+(k about 0.385-0.406) and land about 20 in short. At 2500 RPM every shot was fast.
+Data (inches): pollen 3500: 88 71 62 62 88 87 82 62 82 81; nectar 3500: 60 80 86 78 62 78 67 67 67 78;
+pollen 2500: 46 46 45 44 44 45 46 40 43 (a later session at 2500 spread 31-53 at feed power 1.0 / 0.6 / 0.4);
+nectar 2500: 46 48 46 49 51 51 46 46 59; pollen 4000: 77.5 or 99.75 (bimodal).
+Ruled out: flywheel slipping on its shaft (user checked); feed power (SpoolShoot.FEED_POWER 1.0/0.6/0.4, no change);
+ceiling hits (short shots also happen at 3500, below the ceiling).
+User's suspicion: bad batteries. Weak recovery after a shot means back-to-back balls arrive at a sagged RPM.
+Not yet tested: on a good full battery, one ball per trigger pull, waiting for full RPM each time, with the K Fit feed
+line's start RPM and battery voltage recorded. If slow shots vanish: battery or recovery (raise the feed threshold by
+lowering SpoolShoot.RPM_TOLERANCE_LOW). If not: mechanical (ball-to-wheel contact, wheel grip, ball wear).
 
 ## Autos: alliance handling and converting Pedro visualizer code
 
@@ -53,6 +76,9 @@ rotated 180 deg about the 144-in field center: x -> 144 - x, y -> 144 - y, headi
 The 5-argument overload takes a field width; only `FieldConstants.startPose` (teleop default pose) uses it, with the
 real 140.2-in `FieldConstants.FIELD_WIDTH_IN`. The field is rotationally symmetric, NOT mirrored;
 never use x -> W - x alone.
+Teleop field-centric heading offset is 0 for BOTH alliances (tested 2026-12-09): blue drivers face the same field
+direction as red drivers, so stick-forward is field +x on both. Blue's 180 deg is already in its start pose; a PI
+offset on blue reverses both stick axes.
 If the user ever hands over a BLUE-side export, flip its numbers to red once (x -> 144 - x, y -> 144 - y,
 heading - 180) before pasting them in; nothing else about the numbers changes.
 
@@ -73,8 +99,8 @@ Converting the visualizer's "copy full code" export into that:
    `a = p(x, y, h);` inside the constructor, AFTER `this.red = red;`. Copy the numbers verbatim (they are red).
    Do not use field initializers for poses: they run before the constructor body sets `red`.
 4. `Constants.create(hardwareMap)` -> `Constants.createFollower(hardwareMap)`.
-5. In the `opModeIsActive()` loop, right after `Scheduler.execute();`, add `PoseStorage.currentPose = follower.pose();`
-   (teleop picks it up, then clears it), and `telemetry.addData("Alliance", red ? "RED" : "BLUE");`.
+5. In the `opModeIsActive()` loop, right after `Scheduler.execute();`, add `PoseStorage.save(follower.pose(), red);`
+   (teleop takes it only if it is the same alliance, then clears it), and `telemetry.addData("Alliance", red ? "RED" : "BLUE");`.
 6. Path methods (`Paths.line/curve(...)...`) and `autoRoutine()` stay unchanged.
 7. Add the Red/Blue subclasses. After a new visualizer export of an existing auto, only the numbers in the
    constructor change.

@@ -24,7 +24,6 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
-import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 import org.firstinspires.ftc.teamcode.utilities.ShotModel;
 import org.firstinspires.ftc.teamcode.utilities.ShotSolver;
 import org.firstinspires.ftc.teamcode.utilities.ShooterTuning;
@@ -41,8 +40,7 @@ import java.util.Deque;
  *            RT spool + shoot (auto or fixed RPM)
  * Gamepad 2: A  auto-RPM on/off (off = ShooterTuning.FIXED_RPM)
  *            X  toggle which cell is up (starts in the match-start state)
- *            BACK reset pose to FieldConstants.resetX/resetY (robot on the zeroing tile)
- *            dpad left = target RED hive, dpad right = target BLUE hive
+ *            BACK reset pose to the blue zeroing tile (red spot rotated 180 deg about the field center)
  *            dpad up/down  trim the CURRENT lane +/- 25 RPM
  *            B  clear shot log
  */
@@ -50,8 +48,6 @@ import java.util.Deque;
 @Configurable
 @TeleOp(name = "Shooter Auto RPM Test", group = "Shooter Tuning")
 public class ShooterAutoRpmTest extends CommandOpMode {
-    public static boolean START_RED = true;
-
     private Telemetry telem;
     private Shooter shooter;
     private Transfer transfer;
@@ -60,7 +56,8 @@ public class ShooterAutoRpmTest extends CommandOpMode {
     private SpoolShoot spool;
     private final ShotSolver solver = new ShotSolver();
 
-    private boolean red;
+    // Blue side only (user's choice 2026-12-09)
+    private final boolean red = false;
     private boolean scoringCellUp;
     private boolean autoRpm = true;
     private ShotSolver.Solution sol;          // lane in use (display)
@@ -69,6 +66,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
     private boolean fireBoth = true;          // match style: both lanes at once
 
     private boolean feeding = false;
+    private boolean poseSetAtStart = false;
     private final Deque<String> shotLog = new ArrayDeque<>();
 
     @Override
@@ -78,7 +76,6 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 FtcDashboard.getInstance().getTelemetry(),
                 PanelsTelemetry.INSTANCE.getFtcTelemetry()
         );
-        red = START_RED;
         scoringCellUp = FieldConstants.startScoringCellUp(red);
 
         drivetrain = new Drivetrain(hardwareMap);
@@ -87,22 +84,19 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         Indicator indicator = new Indicator(hardwareMap);
         transfer = new Transfer(hardwareMap, intake, indicator, telem, red);
 
-        if (PoseStorage.currentPose != null) {
-            drivetrain.getFollower().setPose(PoseStorage.currentPose);
-        } else {
-            resetPose();
-        }
+        // Always start on the blue zeroing spot (ignores any pose left by an auto)
+        resetPose();
 
         driver1 = new GamepadEx(gamepad1);
         GamepadEx driver2 = new GamepadEx(gamepad2);
 
-        // Same field-centric offsets as RedTeleOp (0) / BlueTeleOp (PI)
+        // Same field-centric offset as BlueTeleOp (0; offset PI reversed the left stick on blue, tested 2026-12-09)
         drivetrain.setDefaultCommand(new DrivetrainController(
                 drivetrain,
                 () -> -driver1.getLeftY(),
                 () -> driver1.getLeftX(),
                 () -> -driver1.getRightX(),
-                () -> red ? 0.0 : Math.PI
+                0.0
         ));
 
         // Driver 1
@@ -125,10 +119,6 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 .whenPressed(new InstantCommand(() -> scoringCellUp = !scoringCellUp));
         new GamepadButton(driver2, GamepadKeys.Button.BACK)
                 .whenPressed(new InstantCommand(this::resetPose));
-        new GamepadButton(driver2, GamepadKeys.Button.DPAD_LEFT)
-                .whenPressed(new InstantCommand(() -> setAlliance(true)));
-        new GamepadButton(driver2, GamepadKeys.Button.DPAD_RIGHT)
-                .whenPressed(new InstantCommand(() -> setAlliance(false)));
         new GamepadButton(driver2, GamepadKeys.Button.DPAD_UP)
                 .whenPressed(new InstantCommand(() -> trim(25)));
         new GamepadButton(driver2, GamepadKeys.Button.DPAD_DOWN)
@@ -139,18 +129,9 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         solver.ensureTables();   // build model tables during init, not mid-drive
     }
 
-    private void setAlliance(boolean isRed) {
-        if (red != isRed) {
-            red = isRed;
-            scoringCellUp = FieldConstants.startScoringCellUp(red);
-        }
-    }
-
     private void resetPose() {
-        drivetrain.getFollower().setPose(new Pose(
-                FieldConstants.resetX(),
-                FieldConstants.resetY(),
-                Math.toRadians(FieldConstants.RESET_HEADING_DEG)));
+        // Blue zeroing spot: the red one rotated 180 deg about the field center (same as BlueTeleOp)
+        drivetrain.getFollower().setPose(FieldConstants.startPose(red));
     }
 
     private void trim(double d) {
@@ -167,6 +148,11 @@ public class ShooterAutoRpmTest extends CommandOpMode {
 
     @Override
     public void run() {
+        // Set the start pose again on the first loop after START, in case the Pinpoint reset during init overwrote it
+        if (!poseSetAtStart) {
+            resetPose();
+            poseSetAtStart = true;
+        }
         Pose pose = drivetrain.getFollower().pose();
         // During a shot, use the lane SpoolShoot locked (the color sensor may switch mid-feed)
         boolean nectar = spool.isScheduled() ? spool.isLockedNectar() : transfer.isNectar();

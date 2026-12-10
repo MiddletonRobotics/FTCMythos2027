@@ -79,3 +79,6 @@ lint/generated/
 lint/outputs/
 lint/tmp/
 # lint/reports/
+# Local-only guides, checklists and test-day notes (never committed; see CLAUDE.md)
+tools/*.md
+local/

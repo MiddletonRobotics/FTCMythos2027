@@ -8,16 +8,20 @@ import com.bylazar.configurables.annotations.Configurable;
 @Configurable
 public class ShooterTuning {
     // Slip factor k = exit speed / wheel surface speed, fit with tools/fit_k.py against the SETPOINT RPM
-    public static double K_NECTAR = 0.40;
-    public static double K_POLLEN = 0.40;
+    public static double K_NECTAR = 0.47;   // 2026-12-09: floor shots (0.45) + hive shots landing ~7 in long; same for both balls
+    public static double K_POLLEN = 0.47;   // same as nectar on purpose: hood gets sanded so both balls land together
 
     // Per-ball RPM trim added on top of the model
     public static double TRIM_NECTAR_RPM = 0.0;
     public static double TRIM_POLLEN_RPM = 0.0;
+    // Aim this many inches shorter (negative) / farther than the real distance to the hive.
+    // Fine-tuning only; k already includes the 2026-12-09 hive-shot correction.
+    public static double DISTANCE_TRIM_NECTAR_IN = 0.0;
+    public static double DISTANCE_TRIM_POLLEN_IN = 0.0;
 
     public static double MAX_RPM = 5000.0;     // tested 2026-12-08: holds 5000
     public static double MIN_RPM = 1500.0;
-    public static double FIXED_RPM = 3400.0;   // used when auto-RPM is off
+    public static double FIXED_RPM = 3600.0;   // used when auto-RPM is off: k 0.47 puts this at ~68 in shaft-to-cell
 
     // Flywheel shaft relative to the Pedro robot center (inches, +forward = intake side, +left)
     public static double SHAFT_FORWARD_IN = -6.56;

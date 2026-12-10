@@ -22,12 +22,16 @@ public class Shooter extends SubsystemBase {
     public static double BLOCKER_UP_ANGLE = 90.0;
     public static double BLOCKER_DOWN_ANGLE = 0.0;
 
-    // NEEDS TO BE RETUNED!
-    public static double kp = 0.0;
-    public static double ki = 0.0;
+    public static double kp = 12.0;   // tuned 2026-12-09: +-15 RPM steady with ks 275, kv 0.972
+    // Our own integral (SolversLib's clamps its sum to +-1 tick*s, too small to matter).
+    // It shifts the setpoint by a bias that grows at ki * error RPM per second, only while the
+    // error is inside I_ZONE_RPM (no windup during spin-up), clamped to +-I_MAX_RPM.
+    public static double ki = 5.0;   // tuned 2026-12-09: bursts hold within ~40 RPM
+    public static double I_ZONE_RPM = 300.0;
+    public static double I_MAX_RPM = 400.0;
     public static double kd = 0.0;
-    public static double ks = 0.0;
-    public static double kv = 1.0;
+    public static double ks = 275.0;
+    public static double kv = 0.972;
 
     public static double nominalVoltage = 13.0;
     public static double voltageReadIntervalMs = 500.0;
@@ -43,6 +47,10 @@ public class Shooter extends SubsystemBase {
 
     private boolean areBlockersDown = true;
 
+    private final ElapsedTime integralTimer = new ElapsedTime();
+    private double targetRpm = 0.0;
+    private double integralBiasRpm = 0.0;
+
     public Shooter(final HardwareMap hMap, Telemetry telemetry) {
         shooter = new MotorEx(hMap, "shooter", Motor.GoBILDA.BARE);
         pollenBlocker = new ServoEx(hMap, "pollenBlocker", 0, 355);
@@ -57,7 +65,7 @@ public class Shooter extends SubsystemBase {
         // setVelocity
         shooter.setBuffer(1.0);
 
-        setVeloCoefficients(kp, ki, kd);
+        setVeloCoefficients(kp, 0.0, kd);
         setFeedforwardCoefficients(ks, kv);
 
         blockersUp();
@@ -65,10 +73,21 @@ public class Shooter extends SubsystemBase {
 
     @Override
     public void periodic() {
-        setVeloCoefficients(kp, ki, kd);
+        setVeloCoefficients(kp, 0.0, kd);
         setFeedforwardCoefficients(ks, kv);
 
+        double dt = Math.min(integralTimer.seconds(), 0.1);
+        integralTimer.reset();
+        double error = targetRpm - getRPM();
+        if (targetRpm > 0 && ki > 0 && Math.abs(error) < I_ZONE_RPM) {
+            integralBiasRpm += ki * error * dt;
+            integralBiasRpm = Math.max(-I_MAX_RPM, Math.min(I_MAX_RPM, integralBiasRpm));
+        } else if (targetRpm <= 0 || ki <= 0) {
+            integralBiasRpm = 0.0;
+        }
+
         telemetry.addData("Shooter RPM", getRPM());
+        telemetry.addData("Shooter I bias RPM", "%.0f", integralBiasRpm);
         telemetry.addData("Blockers State", areBlockersDown ? "Down" : "Up");
     }
 
@@ -122,8 +141,14 @@ public class Shooter extends SubsystemBase {
         return areBlockersDown;
     }
 
+    /** rpm is the real target; the integral bias is added on top internally. */
     public void setVelocity(double rpm) {
-        shooter.setVelocity(MotorMath.rpmToTicksPerSecond(rpm, SHOOTER_MOTOR));
+        targetRpm = rpm;
+        shooter.setVelocity(MotorMath.rpmToTicksPerSecond(rpm + integralBiasRpm, SHOOTER_MOTOR));
+    }
+
+    public double getIntegralBiasRpm() {
+        return integralBiasRpm;
     }
 
     public double getRPM() {
@@ -131,6 +156,8 @@ public class Shooter extends SubsystemBase {
     }
 
     public void set(double power) {
+        targetRpm = 0.0;
+        integralBiasRpm = 0.0;
         shooter.setRunMode(Motor.RunMode.RawPower);
         shooter.set(power);
         shooter.setRunMode(Motor.RunMode.VelocityControl);
@@ -144,7 +171,7 @@ public class Shooter extends SubsystemBase {
         double currentVoltage = getVoltage();
         double voltageScale =
                 (currentVoltage > 0 && nominalVoltage > 0) ? (nominalVoltage / currentVoltage) : 1.0;
-        shooter.setFeedforwardCoefficients(ks, kv * voltageScale);
+        shooter.setFeedforwardCoefficients(ks * voltageScale, kv * voltageScale);   // both are motor voltages, so both scale
     }
 
     public double getVoltage() {

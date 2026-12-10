@@ -59,7 +59,7 @@ public abstract class LeftLeaveAuto extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Scheduler.execute();
-            PoseStorage.currentPose = follower.pose();
+            PoseStorage.save(follower.pose(), red);
 
             telemetry.addData("Alliance", red ? "RED" : "BLUE");
             telemetry.addData("x", follower.pose().x());

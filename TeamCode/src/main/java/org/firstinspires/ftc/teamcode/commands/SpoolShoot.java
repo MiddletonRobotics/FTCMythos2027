@@ -16,6 +16,8 @@ public class SpoolShoot extends CommandBase {
     // Feed once RPM >= target - RPM_TOLERANCE_LOW and <= target + RPM_TOLERANCE_HIGH
     public static double RPM_TOLERANCE_LOW = 150;
     public static double RPM_TOLERANCE_HIGH = 1e9;   // effectively no upper limit (original behavior)
+    // Transfer motor power while feeding (0-1). Lower = ball enters the flywheel slower.
+    public static double FEED_POWER = 1.0;
 
     private final Shooter shooter;
     private final Transfer transfer;
@@ -74,15 +76,15 @@ public class SpoolShoot extends CommandBase {
         if (currentRPM >= target - RPM_TOLERANCE_LOW && currentRPM <= target + RPM_TOLERANCE_HIGH) {
             if (lockedBoth) {
                 shooter.blockersUp();
-                transfer.setTransferMotors(-1);
+                transfer.setTransferMotors(-FEED_POWER);
             } else if (lockedNectar) {
                 // Only the locked lane: its blocker opens and its transfer motor feeds
                 shooter.laneBlockerUp(true);
-                transfer.setNectarMotor(-1);
+                transfer.setNectarMotor(-FEED_POWER);
                 transfer.setPollenMotor(0);
             } else {
                 shooter.laneBlockerUp(false);
-                transfer.setPollenMotor(-1);
+                transfer.setPollenMotor(-FEED_POWER);
                 transfer.setNectarMotor(0);
             }
         } else {

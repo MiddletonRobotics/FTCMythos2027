@@ -80,7 +80,7 @@ public abstract class FourBallAuto extends LinearOpMode {
             follower.update();
             Scheduler.execute();
             Pose pose = follower.pose();
-            PoseStorage.currentPose = pose;
+            PoseStorage.save(pose, red);
 
             telemetry.addData("Auto time (s)", "%.1f", autoTimer.seconds());
             telemetry.addData("Loop time (ms)", "%.1f", loopTimer.milliseconds());

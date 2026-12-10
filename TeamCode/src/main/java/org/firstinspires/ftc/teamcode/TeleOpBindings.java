@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 public class TeleOpBindings {
     // constants
-    private static final int SHOOTER_DESIRED_RPM = 3400;
+    private static final int SHOOTER_DESIRED_RPM = 2500;
 
     private final GamepadEx driver1;
     private final Drivetrain drivetrain;

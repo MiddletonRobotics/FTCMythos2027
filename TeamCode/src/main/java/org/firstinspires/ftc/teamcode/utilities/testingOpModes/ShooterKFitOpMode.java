@@ -43,7 +43,7 @@ import java.util.Deque;
 @Configurable
 @TeleOp(name = "Shooter K Fit", group = "Shooter Tuning")
 public class ShooterKFitOpMode extends CommandOpMode {
-    public static double TEST_RPM = 4000;
+    public static double TEST_RPM = 5000;
     // false = only the selected lane fires (use this for k-fit floor shots); true = both lanes at once
     public static boolean FIRE_BOTH = false;
 
