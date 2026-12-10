@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 public class RedTeleOp extends CommandOpMode {
     private Drivetrain drivetrain;
     private String poseSource;
+    private TeleOpBindings bindings;
 
     @Override
     public void initialize() {
@@ -43,7 +44,7 @@ public class RedTeleOp extends CommandOpMode {
         GamepadEx driver1 = new GamepadEx(gamepad1);
         GamepadEx driver2 = new GamepadEx(gamepad2);
 
-        TeleOpBindings bindings = new TeleOpBindings(driver1, driver2, drivetrain, intake, depollinator, transfer, shooter);
+        bindings = new TeleOpBindings(true, driver1, driver2, drivetrain, intake, depollinator, transfer, shooter);
 
         bindings.controlMap();
         bindings.configureDefaultCommands(0.0);
@@ -55,6 +56,7 @@ public class RedTeleOp extends CommandOpMode {
         Pose pose = drivetrain.getFollower().pose();
         telemetry.addData("Pose source", poseSource);
         telemetry.addData("Pose", "x %.1f, y %.1f, heading %.0f deg", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+        bindings.addTelemetry(telemetry);
         telemetry.update();
     }
 }

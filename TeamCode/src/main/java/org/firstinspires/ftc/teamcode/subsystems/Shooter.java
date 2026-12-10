@@ -18,9 +18,9 @@ import org.firstinspires.ftc.teamcode.utilities.MotorMath;
 public class Shooter extends SubsystemBase {
     private static final MotorMath.GoBildaMotor SHOOTER_MOTOR = MotorMath.GoBildaMotor.RPM_6000;
 
-    // blocker servo angles in degrees
-    public static double BLOCKER_UP_ANGLE = 90.0;
-    public static double BLOCKER_DOWN_ANGLE = 0.0;
+    // blocker servo angles in degrees (UP = open/feeding, DOWN = closed; swapped 2026-12-10, they were reversed)
+    public static double BLOCKER_UP_ANGLE = 0.0;
+    public static double BLOCKER_DOWN_ANGLE = 90.0;
 
     public static double kp = 12.0;   // tuned 2026-12-09: +-15 RPM steady with ks 275, kv 0.972
     // Our own integral (SolversLib's clamps its sum to +-1 tick*s, too small to matter).
@@ -45,11 +45,16 @@ public class Shooter extends SubsystemBase {
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double cachedVoltage;
 
-    private boolean areBlockersDown = true;
+    // Tracked per servo: in single-lane fire only one blocker opens
+    private boolean nectarBlockerDown = true;
+    private boolean pollenBlockerDown = true;
 
     private final ElapsedTime integralTimer = new ElapsedTime();
     private double targetRpm = 0.0;
     private double integralBiasRpm = 0.0;
+    // Integral only runs after the flywheel has reached the target once since starting, so it can't
+    // wind up during spin-up and overshoot (2026-12-10: random long pollen shots)
+    private boolean reachedTarget = false;
 
     public Shooter(final HardwareMap hMap, Telemetry telemetry) {
         shooter = new MotorEx(hMap, "shooter", Motor.GoBILDA.BARE);
@@ -68,7 +73,7 @@ public class Shooter extends SubsystemBase {
         setVeloCoefficients(kp, 0.0, kd);
         setFeedforwardCoefficients(ks, kv);
 
-        blockersUp();
+        blockersDown();   // start closed, same resting state as after a shot
     }
 
     @Override
@@ -79,7 +84,10 @@ public class Shooter extends SubsystemBase {
         double dt = Math.min(integralTimer.seconds(), 0.1);
         integralTimer.reset();
         double error = targetRpm - getRPM();
-        if (targetRpm > 0 && ki > 0 && Math.abs(error) < I_ZONE_RPM) {
+        if (targetRpm > 0 && error <= 0) {
+            reachedTarget = true;
+        }
+        if (targetRpm > 0 && ki > 0 && reachedTarget && Math.abs(error) < I_ZONE_RPM) {
             integralBiasRpm += ki * error * dt;
             integralBiasRpm = Math.max(-I_MAX_RPM, Math.min(I_MAX_RPM, integralBiasRpm));
         } else if (targetRpm <= 0 || ki <= 0) {
@@ -88,35 +96,38 @@ public class Shooter extends SubsystemBase {
 
         telemetry.addData("Shooter RPM", getRPM());
         telemetry.addData("Shooter I bias RPM", "%.0f", integralBiasRpm);
-        telemetry.addData("Blockers State", areBlockersDown ? "Down" : "Up");
+        telemetry.addData("Blockers State", "nectar %s / pollen %s",
+                nectarBlockerDown ? "Down" : "Up", pollenBlockerDown ? "Down" : "Up");
     }
 
     public void pollenBlockerUp() {
         pollenBlocker.set(BLOCKER_UP_ANGLE);
+        pollenBlockerDown = false;
     }
 
     public void pollenBlockerDown() {
         pollenBlocker.set(BLOCKER_DOWN_ANGLE);
+        pollenBlockerDown = true;
     }
 
     public void nectarBlockerUp() {
         nectarBlocker.set(BLOCKER_UP_ANGLE);
+        nectarBlockerDown = false;
     }
 
     public void nectarBlockerDown() {
         nectarBlocker.set(BLOCKER_DOWN_ANGLE);
+        nectarBlockerDown = true;
     }
 
     public void blockersDown() {
         pollenBlockerDown();
         nectarBlockerDown();
-        areBlockersDown = true;
     }
 
     public void blockersUp() {
         pollenBlockerUp();
         nectarBlockerUp();
-        areBlockersDown = false;
     }
 
     /** Opens only one lane's blocker (the other stays as it is). */
@@ -126,19 +137,27 @@ public class Shooter extends SubsystemBase {
         } else {
             pollenBlockerUp();
         }
-        areBlockersDown = false;
     }
 
     public void toggleBlockers() {
-        if (areBlockersDown) {
+        if (getBlockersDown()) {
             blockersUp();
         } else {
             blockersDown();
         }
     }
 
+    /** True only if BOTH blockers are down (closed); false if either lane is open. */
     public boolean getBlockersDown() {
-        return areBlockersDown;
+        return nectarBlockerDown && pollenBlockerDown;
+    }
+
+    public boolean isNectarBlockerDown() {
+        return nectarBlockerDown;
+    }
+
+    public boolean isPollenBlockerDown() {
+        return pollenBlockerDown;
     }
 
     /** rpm is the real target; the integral bias is added on top internally. */
@@ -158,6 +177,7 @@ public class Shooter extends SubsystemBase {
     public void set(double power) {
         targetRpm = 0.0;
         integralBiasRpm = 0.0;
+        reachedTarget = false;
         shooter.setRunMode(Motor.RunMode.RawPower);
         shooter.set(power);
         shooter.setRunMode(Motor.RunMode.VelocityControl);

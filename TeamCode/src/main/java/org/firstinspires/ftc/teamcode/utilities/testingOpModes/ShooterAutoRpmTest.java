@@ -90,13 +90,13 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         driver1 = new GamepadEx(gamepad1);
         GamepadEx driver2 = new GamepadEx(gamepad2);
 
-        // Same field-centric offset as BlueTeleOp (0; offset PI reversed the left stick on blue, tested 2026-12-09)
+        // Same field-centric offset as BlueTeleOp: PI (blue drivers face field -x)
         drivetrain.setDefaultCommand(new DrivetrainController(
                 drivetrain,
-                () -> -driver1.getLeftY(),
-                () -> driver1.getLeftX(),
+                () -> driver1.getLeftY(),    // GamepadEx already returns -left_stick_y (up = +), do not negate again
+                () -> -driver1.getLeftX(),   // Pedro strafe + = robot LEFT; stick right is +x, so negate
                 () -> -driver1.getRightX(),
-                0.0
+                Math.PI
         ));
 
         // Driver 1

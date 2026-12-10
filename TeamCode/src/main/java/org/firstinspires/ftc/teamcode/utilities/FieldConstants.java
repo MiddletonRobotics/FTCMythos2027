@@ -26,6 +26,11 @@ public class FieldConstants {
     public static double CELL_OFFSET_Y_IN = 16.41;
     // Height of the up cell's opening centroid above the tiles (ball center aims here)
     public static double CELL_TARGET_HEIGHT_IN = 58.42;
+    // Lowest point a ball CENTER can pass through the opening's bottom edge (edge ~53.5 in + ~1.5 in ball
+    // radius), and how much closer to the robot that edge is than the centroid (opening leans back 60 deg).
+    // Used only to decide TOO_CLOSE: inside the centroid's reach, the ball can still drop in low.
+    public static double CELL_LOW_ENTRY_HEIGHT_IN = 55.0;
+    public static double CELL_LOW_ENTRY_CLOSER_IN = 2.35;
 
     // Audience-side tile edge (y = 0) to the first tile seam, measured in the field CAD (real inches)
     public static double ZERO_SEAM_Y_IN = 23.2646;

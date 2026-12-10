@@ -76,9 +76,11 @@ rotated 180 deg about the 144-in field center: x -> 144 - x, y -> 144 - y, headi
 The 5-argument overload takes a field width; only `FieldConstants.startPose` (teleop default pose) uses it, with the
 real 140.2-in `FieldConstants.FIELD_WIDTH_IN`. The field is rotationally symmetric, NOT mirrored;
 never use x -> W - x alone.
-Teleop field-centric heading offset is 0 for BOTH alliances (tested 2026-12-09): blue drivers face the same field
-direction as red drivers, so stick-forward is field +x on both. Blue's 180 deg is already in its start pose; a PI
-offset on blue reverses both stick axes.
+Teleop field-centric: forward = `driver1.getLeftY()` (SolversLib GamepadEx ALREADY returns -left_stick_y, so up = +;
+never negate it again), strafe = `-driver1.getLeftX()` (Pedro strafe + = robot left), turn = `-driver1.getRightX()`.
+Heading offset: red 0, blue PI. Both alliances start with the intake pointing away from their own drivers, so blue
+drivers face field -x (start heading 180). Fixed 2026-12-10: before that, forward and strafe were BOTH negated,
+which is a 180 deg rotation, so offset 0 on blue looked right and PI looked reversed (the 2026-12-09 test).
 If the user ever hands over a BLUE-side export, flip its numbers to red once (x -> 144 - x, y -> 144 - y,
 heading - 180) before pasting them in; nothing else about the numbers changes.
 

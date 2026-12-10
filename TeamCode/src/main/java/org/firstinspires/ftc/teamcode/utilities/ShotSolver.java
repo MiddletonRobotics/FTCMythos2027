@@ -8,9 +8,12 @@ import com.pedropathing.math.Pose;
  */
 public class ShotSolver {
     private static final double IN_TO_M = 0.0254;
+    // Fixed distance trim for both balls (in): aims this much shorter. Not live-editable on purpose.
+    private static final double BASE_DISTANCE_TRIM_IN = -1.0;
 
     // WRONG_SIDE: shooter is on the pivot's far side from the up cell; its opening faces away from you
-    public enum Status { OK, TOO_CLOSE, TOO_FAR, WRONG_SIDE, NO_TABLE }
+    // CLOSE: inside the centroid shot's reach but can still score low in the opening (RPM held at its minimum)
+    public enum Status { OK, CLOSE, TOO_CLOSE, TOO_FAR, WRONG_SIDE, NO_TABLE }
 
     public static final class Solution {
         public final double distanceIn;       // shaft to up-cell opening, horizontal
@@ -30,6 +33,9 @@ public class ShotSolver {
 
     private ShotModel.Table nectarTable;
     private ShotModel.Table pollenTable;
+    private double nectarLowMinIn = Double.NaN;   // closest centroid distance that can still score low
+    private double pollenLowMinIn = Double.NaN;
+    private double builtLowH = Double.NaN;
     private double builtHeightIn = Double.NaN;
     private double builtHoodDeg = Double.NaN;
     private double builtShaftH = Double.NaN;
@@ -40,7 +46,8 @@ public class ShotSolver {
         if (FieldConstants.CELL_TARGET_HEIGHT_IN == builtHeightIn
                 && ShooterTuning.HOOD_ANGLE_DEG == builtHoodDeg
                 && ShooterTuning.SHAFT_HEIGHT_M == builtShaftH
-                && ShooterTuning.V0_SWEEP_MAX == builtV0Max) {
+                && ShooterTuning.V0_SWEEP_MAX == builtV0Max
+                && FieldConstants.CELL_LOW_ENTRY_HEIGHT_IN == builtLowH) {
             return;
         }
         long t0 = System.nanoTime();
@@ -53,7 +60,19 @@ public class ShotSolver {
         builtHoodDeg = ShooterTuning.HOOD_ANGLE_DEG;
         builtShaftH = ShooterTuning.SHAFT_HEIGHT_M;
         builtV0Max = ShooterTuning.V0_SWEEP_MAX;
+        double hl = FieldConstants.CELL_LOW_ENTRY_HEIGHT_IN * IN_TO_M;
+        nectarLowMinIn = ShotModel.build(ShotModel.Ball.NECTAR, hl, ShooterTuning.HOOD_ANGLE_DEG,
+                ShooterTuning.SHAFT_HEIGHT_M, ShooterTuning.V0_SWEEP_MAX).minDistM() / IN_TO_M;
+        pollenLowMinIn = ShotModel.build(ShotModel.Ball.POLLEN, hl, ShooterTuning.HOOD_ANGLE_DEG,
+                ShooterTuning.SHAFT_HEIGHT_M, ShooterTuning.V0_SWEEP_MAX).minDistM() / IN_TO_M;
+        builtLowH = FieldConstants.CELL_LOW_ENTRY_HEIGHT_IN;
         lastBuildMs = (System.nanoTime() - t0) / 1e6;
+    }
+
+    /** Closest shaft-to-centroid distance (in) that can still score, dropping in low. */
+    public double lowMinIn(boolean nectar) {
+        ensureTables();
+        return (nectar ? nectarLowMinIn : pollenLowMinIn) + FieldConstants.CELL_LOW_ENTRY_CLOSER_IN;
     }
 
     public double getLastBuildMs() {
@@ -98,13 +117,17 @@ public class ShotSolver {
             return new Solution(distIn, bearingErr, Double.NaN, ShooterTuning.FIXED_RPM, Status.NO_TABLE);
         }
 
-        // Aim as if the hive were the lane's DISTANCE_TRIM_*_IN closer (negative) or farther (positive)
-        double d = Math.max(0.0, distIn + (nectar ? ShooterTuning.DISTANCE_TRIM_NECTAR_IN : ShooterTuning.DISTANCE_TRIM_POLLEN_IN)) * IN_TO_M;
+        // Aim as if the hive were BASE_DISTANCE_TRIM_IN + the lane's DISTANCE_TRIM_*_IN closer (negative) or farther (positive)
+        double d = Math.max(0.0, distIn + BASE_DISTANCE_TRIM_IN
+                + (nectar ? ShooterTuning.DISTANCE_TRIM_NECTAR_IN : ShooterTuning.DISTANCE_TRIM_POLLEN_IN)) * IN_TO_M;
         Status status = Status.OK;
         double v0 = t.v0For(d);
         double rpm;
         if (d < t.minDistM()) {
-            status = Status.TOO_CLOSE;
+            // Closer than the centroid shot: hold the lowest-arc RPM; the ball can still drop in through the
+            // lower part of the opening. TOO_CLOSE only once even that can't reach.
+            double lowMin = (nectar ? nectarLowMinIn : pollenLowMinIn) + FieldConstants.CELL_LOW_ENTRY_CLOSER_IN;
+            status = d / IN_TO_M < lowMin ? Status.TOO_CLOSE : Status.CLOSE;
             rpm = ShotModel.rpmFromV0(t.v0For(t.minDistM()), k) + trim;
         } else if (Double.isNaN(v0)) {
             status = Status.TOO_FAR;

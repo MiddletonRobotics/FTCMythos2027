@@ -15,7 +15,7 @@ import java.util.function.DoubleSupplier;
 public class SpoolShoot extends CommandBase {
     // Feed once RPM >= target - RPM_TOLERANCE_LOW and <= target + RPM_TOLERANCE_HIGH
     public static double RPM_TOLERANCE_LOW = 150;
-    public static double RPM_TOLERANCE_HIGH = 1e9;   // effectively no upper limit (original behavior)
+    public static double RPM_TOLERANCE_HIGH = 100;   // 2026-12-10: don't feed during an overshoot (balls flew long)
     // Transfer motor power while feeding (0-1). Lower = ball enters the flywheel slower.
     public static double FEED_POWER = 1.0;
 

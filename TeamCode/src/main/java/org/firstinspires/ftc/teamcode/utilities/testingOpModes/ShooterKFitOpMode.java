@@ -80,8 +80,8 @@ public class ShooterKFitOpMode extends CommandOpMode {
 
         drivetrain.setDefaultCommand(new DrivetrainController(
                 drivetrain,
-                () -> -driver1.getLeftY(),
-                () -> driver1.getLeftX(),
+                () -> driver1.getLeftY(),    // GamepadEx already returns -left_stick_y (up = +), do not negate again
+                () -> -driver1.getLeftX(),   // Pedro strafe + = robot LEFT; stick right is +x, so negate
                 () -> -driver1.getRightX(),
                 0.0
         ));
