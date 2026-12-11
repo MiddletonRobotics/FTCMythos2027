@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.autonomous;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.api.Paths;
 
 import com.pedropathing.follower.Follower;
@@ -14,6 +15,13 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.seattlesolvers.solverslib.command.CommandScheduler;
+
+import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
+import org.firstinspires.ftc.teamcode.subsystems.Indicator;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.utilities.AlliancePoses;
@@ -22,8 +30,14 @@ import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 /**
  * Four ball auto, written once in RED coordinates (degrees, from the Pedro visualizer). The blue version is the same path
  * rotated 180 deg about the field center. Run it through RedFourBallAuto / BlueFourBallAuto.
+ * At the end of the path it spools the shooter and fires both lanes for SHOOT_SECONDS, then stops.
  */
+@Config
 public abstract class FourBallAuto extends LinearOpMode {
+    // Shooting at the end of the path (tunable from the dashboard)
+    public static double SHOOT_RPM = 3600.0;      // fixed RPM, no aiming (same as ShooterTuning.FIXED_RPM)
+    public static double SHOOT_SECONDS = 5.0;     // total shooter run time, spin-up included
+    public static boolean SHOOT_BOTH_LANES = true;
 
     private final boolean red;
     private final Pose start;
@@ -31,6 +45,8 @@ public abstract class FourBallAuto extends LinearOpMode {
     private final Pose point14BallStandardControl1;
 
     private Follower follower;
+    private Shooter shooter;
+    private Transfer transfer;
 
     protected FourBallAuto(boolean red) {
         this.red = red;
@@ -47,8 +63,26 @@ public abstract class FourBallAuto extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                follow(follower, path1FourBallStandard())
+                follow(follower, path1FourBallStandard()),
+                shoot(SHOOT_SECONDS)
         );
+    }
+
+    /**
+     * Spools the shooter and feeds balls (SpoolShoot: feeds only while the RPM is in tolerance) for the given time,
+     * then stops the flywheel and closes the blockers.
+     */
+    private Command shoot(double seconds) {
+        SpoolShoot spool = new SpoolShoot(shooter, transfer, () -> SHOOT_RPM, () -> SHOOT_BOTH_LANES);
+        ElapsedTime timer = new ElapsedTime();
+        return Command.build()
+                .setStart(() -> {
+                    timer.reset();
+                    spool.initialize();
+                })
+                .setExecute(spool::execute)
+                .setDone(() -> timer.seconds() >= seconds)
+                .setEnd(endCondition -> spool.end(false));
     }
 
     @Override
@@ -58,6 +92,14 @@ public abstract class FourBallAuto extends LinearOpMode {
         telemetry.setMsTransmissionInterval(50);
 
         Scheduler.reset();
+        // Subsystems are SolversLib ones: they register with its CommandScheduler, which only runs their periodic().
+        // Reset it so nothing from a previous opmode lingers.
+        CommandScheduler.getInstance().reset();
+        Intake intake = new Intake(hardwareMap, telemetry);
+        Indicator indicator = new Indicator(hardwareMap);
+        transfer = new Transfer(hardwareMap, intake, indicator, telemetry, red);
+        shooter = new Shooter(hardwareMap, telemetry);
+
         follower = Constants.createFollower(hardwareMap);
         follower.setPose(start);
         follower.update();
@@ -78,6 +120,7 @@ public abstract class FourBallAuto extends LinearOpMode {
 
         while (opModeIsActive()) {
             follower.update();
+            CommandScheduler.getInstance().run();   // subsystem periodic() (shooter integral, lane color sensor)
             Scheduler.execute();
             Pose pose = follower.pose();
             PoseStorage.save(pose, red);
@@ -105,6 +148,9 @@ public abstract class FourBallAuto extends LinearOpMode {
 
             telemetry.update();
         }
+
+        // Don't leave this auto's subsystems registered for the teleop that follows
+        CommandScheduler.getInstance().reset();
     }
 
     private void addPoseTelemetry() {

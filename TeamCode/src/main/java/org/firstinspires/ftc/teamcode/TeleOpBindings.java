@@ -23,7 +23,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class TeleOpBindings {
     // constants
-    private static final int SHOOTER_DESIRED_RPM = 2500;   // used when auto-RPM is off
+    private static final int SHOOTER_DESIRED_RPM = 3100;   // used when auto-RPM is off
 
     private final GamepadEx driver1;
     private final boolean red;
@@ -58,9 +58,13 @@ public class TeleOpBindings {
     // DRIVER 2
     private final GamepadButton autoRpmToggle;   // A: auto RPM from distance to the hive / fixed SHOOTER_DESIRED_RPM
     private final GamepadButton upCellToggle;    // X: which cell is up (starts in the match-start state)
+    private final GamepadButton preSpinToggle;   // Y: keep the flywheel at the target RPM while not shooting
 
     private final ShotSolver solver = new ShotSolver();
     private boolean autoRpm = true;
+    // Pre-spin starts OFF every time TeleOp is initialized; only driver 2 turns it on after START.
+    private boolean preSpin = false;
+    private boolean preSpinRunning = false;
     private boolean scoringCellUp;
     private ShotSolver.Solution lastSolution;
 
@@ -100,6 +104,7 @@ public class TeleOpBindings {
         // DRIVER 2
         autoRpmToggle = new GamepadButton(driver2, GamepadKeys.Button.A);
         upCellToggle = new GamepadButton(driver2, GamepadKeys.Button.X);
+        preSpinToggle = new GamepadButton(driver2, GamepadKeys.Button.Y);
     }
 
     /** RPM to shoot at right now: from the pose (auto) or the fixed value. Lane follows the transfer selection. */
@@ -166,11 +171,26 @@ public class TeleOpBindings {
         // DRIVER 2
         autoRpmToggle.whenPressed(new InstantCommand(() -> autoRpm = !autoRpm));
         upCellToggle.whenPressed(new InstantCommand(() -> scoringCellUp = !scoringCellUp));
+        preSpinToggle.whenPressed(new InstantCommand(() -> preSpin = !preSpin));
+
+        // Pre-spin runs whenever no shooting command holds the shooter (driver 1 RT still takes over, and
+        // on release the flywheel goes straight back to pre-spin speed). Commands only run after START,
+        // and preSpin starts false, so the flywheel never spins during init.
+        shooter.setDefaultCommand(new RunCommand(() -> {
+            if (preSpin) {
+                shooter.setVelocity(targetRpm());
+                preSpinRunning = true;
+            } else if (preSpinRunning) {
+                shooter.set(0);
+                preSpinRunning = false;
+            }
+        }, shooter));
     }
 
     public void addTelemetry(Telemetry telemetry) {
         double rpm = targetRpm();
         telemetry.addData("Shot RPM", "%.0f (%s)", rpm, autoRpm ? "auto" : "fixed");
+        telemetry.addData("Pre-spin", preSpin ? "ON" : "off");
         telemetry.addData("Up cell", scoringCellUp ? "scoring" : "audience");
         telemetry.addData("Hive", "%.1f in, %s, aim err %.1f deg",
                 lastSolution.distanceIn, lastSolution.status, lastSolution.bearingErrorDeg);

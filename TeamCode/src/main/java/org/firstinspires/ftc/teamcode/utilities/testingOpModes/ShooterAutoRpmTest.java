@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
+import org.firstinspires.ftc.teamcode.utilities.HeadingLock;
 import org.firstinspires.ftc.teamcode.utilities.ShotModel;
 import org.firstinspires.ftc.teamcode.utilities.ShotSolver;
 import org.firstinspires.ftc.teamcode.utilities.ShooterTuning;
@@ -38,6 +39,7 @@ import java.util.Deque;
  * Gamepad 1: sticks drive | LT intake+transfer in, LB out | A toggle nectar/pollen lane
  *            X  fire mode: both lanes (default) / selected lane only
  *            RT spool + shoot (auto or fixed RPM)
+ *            B  heading lock on/off (turns the back of the robot onto the hive; right stick overrides)
  * Gamepad 2: A  auto-RPM on/off (off = ShooterTuning.FIXED_RPM)
  *            X  toggle which cell is up (starts in the match-start state)
  *            BACK reset pose to the blue zeroing tile (red spot rotated 180 deg about the field center)
@@ -64,6 +66,9 @@ public class ShooterAutoRpmTest extends CommandOpMode {
     private ShotSolver.Solution solNectar;
     private ShotSolver.Solution solPollen;
     private boolean fireBoth = true;          // match style: both lanes at once
+    private final HeadingLock headingLock = new HeadingLock();
+    private boolean lockOn = false;
+    private final com.qualcomm.robotcore.util.ElapsedTime loopTimer = new com.qualcomm.robotcore.util.ElapsedTime();
 
     private boolean feeding = false;
     private boolean poseSetAtStart = false;
@@ -95,7 +100,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 drivetrain,
                 () -> driver1.getLeftY(),    // GamepadEx already returns -left_stick_y (up = +), do not negate again
                 () -> -driver1.getLeftX(),   // Pedro strafe + = robot LEFT; stick right is +x, so negate
-                () -> -driver1.getRightX(),
+                this::turnCommand,
                 Math.PI
         ));
 
@@ -108,6 +113,11 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 .whenPressed(new InstantCommand(() -> fireBoth = !fireBoth));
         new GamepadButton(driver1, GamepadKeys.Button.A)
                 .whenPressed(new InstantCommand(transfer::toggleTransferServo));
+        new GamepadButton(driver1, GamepadKeys.Button.B)
+                .whenPressed(new InstantCommand(() -> {
+                    lockOn = !lockOn;
+                    headingLock.reset();
+                }));
         spool = new SpoolShoot(shooter, transfer, this::commandRpm, () -> fireBoth);
         new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1)
                 .whileActiveContinuous(spool);
@@ -127,6 +137,28 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                 .whenPressed(new InstantCommand(shotLog::clear));
 
         solver.ensureTables();   // build model tables during init, not mid-drive
+    }
+
+    /** Aim error the shooter cares about: between the two wheels when firing both lanes. */
+    private double bearingDeg() {
+        if (sol == null) return 0.0;
+        return fireBoth ? 0.5 * (solNectar.bearingErrorDeg + solPollen.bearingErrorDeg) : sol.bearingErrorDeg;
+    }
+
+    /** Rotation for the drivetrain: heading lock, unless off or the driver is using the right stick. */
+    private double turnCommand() {
+        double stick = -driver1.getRightX();
+        if (!lockOn || sol == null || Math.abs(stick) > HeadingLock.STICK_OVERRIDE) {
+            headingLock.reset();
+            return stick;
+        }
+        // Re-solve from the pose this loop's odometry update just produced (sol is from before the update)
+        Pose pose = drivetrain.getFollower().pose();
+        double bNec = solver.solve(pose, red, scoringCellUp, true).bearingErrorDeg;
+        double bPol = solver.solve(pose, red, scoringCellUp, false).bearingErrorDeg;
+        boolean nectar = spool.isScheduled() ? spool.isLockedNectar() : transfer.isNectar();
+        double bearing = fireBoth ? 0.5 * (bNec + bPol) : (nectar ? bNec : bPol);
+        return headingLock.turn(bearing, drivetrain.getFollower().velocity().omega);
     }
 
     private void resetPose() {
@@ -186,7 +218,12 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         telem.addData("Shaft", "x %.1f  y %.1f", shaft[0], shaft[1]);
         telem.addData("Distance (shaft->cell)", "%.1f in", sol.distanceIn);
         // Both lanes: aim between the two wheels' paths
-        double bearing = fireBoth ? 0.5 * (solNectar.bearingErrorDeg + solPollen.bearingErrorDeg) : sol.bearingErrorDeg;
+        double bearing = bearingDeg();
+        telem.addData("Heading lock (gp1 B)", lockOn ? "ON" : "off");
+        telem.addData("Lock P / D / turn rate", "%.2f / %.2f / %.0f deg/s", headingLock.lastP(), headingLock.lastD(),
+                Math.toDegrees(drivetrain.getFollower().velocity().omega));
+        telem.addData("Loop time", "%.0f ms", loopTimer.milliseconds());
+        loopTimer.reset();
         telem.addData("Bearing error (rear->cell)", "%.1f deg", bearing);
         telem.addData("Status", sol.status);
         telem.addData("Lane / k / trim", "%s / %.3f / %+.0f", nectar ? "NECTAR" : "POLLEN",
