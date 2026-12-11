@@ -53,6 +53,30 @@ public class FieldConstants {
         return ZERO_SEAM_Y_IN + ROBOT_RIGHT_TO_CENTER_IN;
     }
 
+    // Second zeroing spot (red): tile x 0-1, y 4-5 (red-side wall, 2nd tile from the FAR end). Heading 0 again
+    // (intake away from the red drivers, shooter at them). BACK on the red-side tile edge (x = 0), LEFT side on
+    // that tile's far-side seam (y = FIELD_WIDTH_IN - ZERO_SEAM_Y_IN, the audience seam rotated 180 deg).
+    // Robot left side face -> Pedro robot center (along robot y)
+    public static double ROBOT_LEFT_TO_CENTER_IN = 202.0 / 25.4;   // frame is 404 x 404 mm
+
+    public static double farResetY() {
+        return FIELD_WIDTH_IN - ZERO_SEAM_Y_IN - ROBOT_LEFT_TO_CENTER_IN;
+    }
+
+    /**
+     * Teleop re-zero spots, named as the drivers see them (standing at their own wall, facing the field).
+     * Both have the intake facing the same way as the drivers and the shooter facing the drivers.
+     * Red: right = audience-side spot (the normal start pose), left = far-side spot.
+     * Blue (rotated 180 deg): right = far-side tile, left = audience-side tile. Same buttons, same sides.
+     */
+    public static Pose rightZeroPose(boolean red) {
+        return startPose(red);
+    }
+
+    public static Pose leftZeroPose(boolean red) {
+        return AlliancePoses.forAlliance(resetX(), farResetY(), RESET_HEADING_DEG, red, FIELD_WIDTH_IN);
+    }
+
     // Tiled field size (6 tiles x 23.367 in, real inches). Blue = red rotated 180 deg about the field center.
     public static double FIELD_WIDTH_IN = 140.2;
 

@@ -61,6 +61,8 @@ public class TeleOpBindings {
     private final GamepadButton upCellToggle;    // X: which cell is up (starts in the match-start state)
     private final GamepadButton preSpinToggle;   // Y: keep the flywheel at the target RPM while not shooting
     private final GamepadButton spoolModeToggle; // B: driver 1 RT = SpoolShoot (auto-feed) / spin up the flywheel only
+    private final GamepadButton zeroLeft;        // DPAD_LEFT: re-zero odometry on the zeroing tile on the drivers' LEFT
+    private final GamepadButton zeroRight;       // DPAD_RIGHT: re-zero odometry on the zeroing tile on the drivers' RIGHT
 
     // MISC
     private final ShotSolver solver = new ShotSolver();
@@ -71,6 +73,7 @@ public class TeleOpBindings {
     private ShotSolver.Solution lastSolution;
     private boolean spoolMode = true;
     private SpoolShoot spool;
+    private String lastZero = "none";
 
     public TeleOpBindings(boolean red, GamepadEx driver1, GamepadEx driver2, Drivetrain drivetrain, Intake intake, Depollinator depollinator, Transfer transfer, Shooter shooter, Blocker blocker) {
         this.driver1 = driver1;
@@ -114,6 +117,8 @@ public class TeleOpBindings {
         upCellToggle = new GamepadButton(driver2, GamepadKeys.Button.X);
         preSpinToggle = new GamepadButton(driver2, GamepadKeys.Button.Y);
         spoolModeToggle = new GamepadButton(driver2, GamepadKeys.Button.B);
+        zeroLeft = new GamepadButton(driver2, GamepadKeys.Button.DPAD_LEFT);
+        zeroRight = new GamepadButton(driver2, GamepadKeys.Button.DPAD_RIGHT);
     }
 
     /** True while driver 1 holds RT in SpoolShoot mode. */
@@ -204,6 +209,16 @@ public class TeleOpBindings {
         upCellToggle.whenPressed(new InstantCommand(() -> scoringCellUp = !scoringCellUp));
         preSpinToggle.whenPressed(new InstantCommand(() -> preSpin = !preSpin));
         spoolModeToggle.whenPressed(new InstantCommand(() -> spoolMode = !spoolMode));
+        // Re-zero: robot on the 2nd tile from the end wall, back bumper on the alliance-wall tile edge, side bumper
+        // on the seam toward that end wall; intake facing the same way as the drivers, shooter at the drivers.
+        zeroLeft.whenPressed(new InstantCommand(() -> {
+            drivetrain.getFollower().setPose(FieldConstants.leftZeroPose(red));
+            lastZero = "left";
+        }));
+        zeroRight.whenPressed(new InstantCommand(() -> {
+            drivetrain.getFollower().setPose(FieldConstants.rightZeroPose(red));
+            lastZero = "right";
+        }));
 
         // Pre-spin runs whenever no shooting command holds the shooter (driver 1 RT still takes over, and
         // on release the flywheel goes straight back to pre-spin speed). Commands only run after START,
@@ -224,6 +239,7 @@ public class TeleOpBindings {
         telemetry.addData("Shot RPM", "%.0f (%s)", rpm, autoRpm ? "auto" : "fixed");
         telemetry.addData("Pre-spin", preSpin ? "ON" : "off");
         telemetry.addData("RT mode (gp2 B)", spoolMode ? "SpoolShoot (auto-feed)" : "spin up only");
+        telemetry.addData("Last re-zero (gp2 dpad L/R)", lastZero);
         telemetry.addData("Up cell", scoringCellUp ? "scoring" : "audience");
         telemetry.addData("Hive", "%.1f in, %s, aim err %.1f deg",
                 lastSolution.distanceIn, lastSolution.status, lastSolution.bearingErrorDeg);
