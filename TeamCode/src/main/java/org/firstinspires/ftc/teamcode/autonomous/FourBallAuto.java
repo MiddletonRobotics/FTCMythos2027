@@ -18,6 +18,7 @@ import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
 
 import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
+import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
@@ -46,6 +47,7 @@ public abstract class FourBallAuto extends LinearOpMode {
 
     private Follower follower;
     private Shooter shooter;
+    private Blocker blocker;
     private Transfer transfer;
 
     protected FourBallAuto(boolean red) {
@@ -73,7 +75,7 @@ public abstract class FourBallAuto extends LinearOpMode {
      * then stops the flywheel and closes the blockers.
      */
     private Command shoot(double seconds) {
-        SpoolShoot spool = new SpoolShoot(shooter, transfer, () -> SHOOT_RPM, () -> SHOOT_BOTH_LANES);
+        SpoolShoot spool = new SpoolShoot(shooter, blocker, transfer, () -> SHOOT_RPM, () -> SHOOT_BOTH_LANES);
         ElapsedTime timer = new ElapsedTime();
         return Command.build()
                 .setStart(() -> {
@@ -99,6 +101,7 @@ public abstract class FourBallAuto extends LinearOpMode {
         Indicator indicator = new Indicator(hardwareMap);
         transfer = new Transfer(hardwareMap, intake, indicator, telemetry, red);
         shooter = new Shooter(hardwareMap, telemetry);
+        blocker = new Blocker(hardwareMap, telemetry);
 
         follower = Constants.createFollower(hardwareMap);
         follower.setPose(start);

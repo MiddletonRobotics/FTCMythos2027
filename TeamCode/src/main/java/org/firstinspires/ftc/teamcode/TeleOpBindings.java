@@ -11,6 +11,8 @@ import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 
 import org.firstinspires.ftc.teamcode.commands.DrivetrainController;
 import org.firstinspires.ftc.teamcode.commands.IntakeTransfer;
+import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
+import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Depollinator;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -32,6 +34,7 @@ public class TeleOpBindings {
     private final Depollinator depollinator;
     private final Transfer transfer;
     private final Shooter shooter;
+    private final Blocker blocker;
 
     // DRIVER 1
     // Intake
@@ -46,7 +49,7 @@ public class TeleOpBindings {
 
     // Combined
     private final Trigger combinedIn;
-    private final GamepadButton combinedOut;
+    private final Trigger combinedOut;
 
     // depollinate
     private final GamepadButton depollinateToggle;
@@ -59,16 +62,19 @@ public class TeleOpBindings {
     private final GamepadButton autoRpmToggle;   // A: auto RPM from distance to the hive / fixed SHOOTER_DESIRED_RPM
     private final GamepadButton upCellToggle;    // X: which cell is up (starts in the match-start state)
     private final GamepadButton preSpinToggle;   // Y: keep the flywheel at the target RPM while not shooting
+    private final GamepadButton spoolModeToggle; // B: driver 1 RT = SpoolShoot (auto-feed) / spin up the flywheel only
 
+    // MISC
     private final ShotSolver solver = new ShotSolver();
     private boolean autoRpm = true;
-    // Pre-spin starts OFF every time TeleOp is initialized; only driver 2 turns it on after START.
     private boolean preSpin = false;
     private boolean preSpinRunning = false;
     private boolean scoringCellUp;
     private ShotSolver.Solution lastSolution;
+    private boolean spoolMode = true;
+    private SpoolShoot spool;
 
-    public TeleOpBindings(boolean red, GamepadEx driver1, GamepadEx driver2, Drivetrain drivetrain, Intake intake, Depollinator depollinator, Transfer transfer, Shooter shooter) {
+    public TeleOpBindings(boolean red, GamepadEx driver1, GamepadEx driver2, Drivetrain drivetrain, Intake intake, Depollinator depollinator, Transfer transfer, Shooter shooter, Blocker blocker) {
         this.driver1 = driver1;
         this.red = red;
         this.scoringCellUp = FieldConstants.startScoringCellUp(red);
@@ -78,6 +84,7 @@ public class TeleOpBindings {
         this.depollinator = depollinator;
         this.transfer = transfer;
         this.shooter = shooter;
+        this.blocker = blocker;
 
         // DRIVER 1
         // intake
@@ -91,8 +98,11 @@ public class TeleOpBindings {
         transferToggle = new GamepadButton(driver1, GamepadKeys.Button.A);
 
         // Combined
-        combinedIn = new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER) > 0.1);
-        combinedOut = new GamepadButton(driver1, GamepadKeys.Button.LEFT_BUMPER);
+        // Disabled during a SpoolShoot: they need the transfer and would cancel the shot
+        combinedIn = new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER) > 0.1
+                && !spoolShootingNow());
+        combinedOut = new Trigger(() -> driver1.getButton(GamepadKeys.Button.LEFT_BUMPER)
+                && !spoolShootingNow());
 
         // depollinate
         depollinateToggle = new GamepadButton(driver1, GamepadKeys.Button.B);
@@ -105,11 +115,19 @@ public class TeleOpBindings {
         autoRpmToggle = new GamepadButton(driver2, GamepadKeys.Button.A);
         upCellToggle = new GamepadButton(driver2, GamepadKeys.Button.X);
         preSpinToggle = new GamepadButton(driver2, GamepadKeys.Button.Y);
+        spoolModeToggle = new GamepadButton(driver2, GamepadKeys.Button.B);
+    }
+
+    /** True while driver 1 holds RT in SpoolShoot mode. */
+    private boolean spoolShootingNow() {
+        return spoolMode && driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1;
     }
 
     /** RPM to shoot at right now: from the pose (auto) or the fixed value. Lane follows the transfer selection. */
     public double targetRpm() {
-        lastSolution = solver.solve(drivetrain.getFollower().pose(), red, scoringCellUp, transfer.isNectar());
+        // During a SpoolShoot, use the lane it locked (the color sensor may switch mid-feed)
+        boolean nectar = spool != null && spool.isScheduled() ? spool.isLockedNectar() : transfer.isNectar();
+        lastSolution = solver.solve(drivetrain.getFollower().pose(), red, scoringCellUp, nectar);
         return autoRpm ? lastSolution.rpm : SHOOTER_DESIRED_RPM;
     }
 
@@ -158,20 +176,33 @@ public class TeleOpBindings {
         // depollinate
         depollinateToggle.whileActiveOnce(new InstantCommand(depollinator::toggleDepollinate));
 
-        // shooter
-        shooterForward.whileActiveContinuous(new FunctionalCommand(
+        // shooter: driver 2 B picks what RT does. Spool mode feeds the selected lane on its own once the RPM is
+        // in tolerance; spin-only mode just holds the RPM and driver 1 feeds by hand (RB / blockers).
+        // Switching mode while RT is held swaps commands right away.
+        spool = new SpoolShoot(shooter, blocker, transfer, this::targetRpm);
+        Trigger spoolShooting = new Trigger(this::spoolShootingNow);
+        spoolShooting.whileActiveContinuous(spool);
+        // Run the intake forward during a SpoolShoot (driver 1 can't use LT/LB then: they'd take the transfer
+        // from SpoolShoot). Its own command, so spool stays scheduled and its locked lane stays readable.
+        spoolShooting.whileActiveContinuous(new StartEndCommand(
+                () -> intake.intake(1),
+                () -> intake.intake(0),
+                intake
+        ));
+        new Trigger(() -> shooterForward.get() && !spoolMode).whileActiveContinuous(new FunctionalCommand(
                 () -> {},
                 () -> shooter.setVelocity(targetRpm()),
                 interrupted -> shooter.set(0),
                 () -> false,
                 shooter
         ));
-        cycleBlockers.whileActiveOnce(new InstantCommand(shooter::toggleBlockers));
+        cycleBlockers.whileActiveOnce(new InstantCommand(blocker::toggleBlockers));
 
         // DRIVER 2
         autoRpmToggle.whenPressed(new InstantCommand(() -> autoRpm = !autoRpm));
         upCellToggle.whenPressed(new InstantCommand(() -> scoringCellUp = !scoringCellUp));
         preSpinToggle.whenPressed(new InstantCommand(() -> preSpin = !preSpin));
+        spoolModeToggle.whenPressed(new InstantCommand(() -> spoolMode = !spoolMode));
 
         // Pre-spin runs whenever no shooting command holds the shooter (driver 1 RT still takes over, and
         // on release the flywheel goes straight back to pre-spin speed). Commands only run after START,
@@ -191,6 +222,7 @@ public class TeleOpBindings {
         double rpm = targetRpm();
         telemetry.addData("Shot RPM", "%.0f (%s)", rpm, autoRpm ? "auto" : "fixed");
         telemetry.addData("Pre-spin", preSpin ? "ON" : "off");
+        telemetry.addData("RT mode (gp2 B)", spoolMode ? "SpoolShoot (auto-feed)" : "spin up only");
         telemetry.addData("Up cell", scoringCellUp ? "scoring" : "audience");
         telemetry.addData("Hive", "%.1f in, %s, aim err %.1f deg",
                 lastSolution.distanceIn, lastSolution.status, lastSolution.bearingErrorDeg);

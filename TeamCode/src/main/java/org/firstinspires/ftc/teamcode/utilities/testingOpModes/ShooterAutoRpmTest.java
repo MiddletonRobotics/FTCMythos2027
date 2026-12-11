@@ -18,6 +18,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.commands.DrivetrainController;
 import org.firstinspires.ftc.teamcode.commands.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
+import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -52,6 +53,7 @@ import java.util.Deque;
 public class ShooterAutoRpmTest extends CommandOpMode {
     private Telemetry telem;
     private Shooter shooter;
+    private Blocker blocker;
     private Transfer transfer;
     private Drivetrain drivetrain;
     private GamepadEx driver1;
@@ -86,6 +88,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         drivetrain = new Drivetrain(hardwareMap);
         Intake intake = new Intake(hardwareMap, telem);
         shooter = new Shooter(hardwareMap, telem);
+        blocker = new Blocker(hardwareMap, telem);
         Indicator indicator = new Indicator(hardwareMap);
         transfer = new Transfer(hardwareMap, intake, indicator, telem, red);
 
@@ -118,7 +121,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
                     lockOn = !lockOn;
                     headingLock.reset();
                 }));
-        spool = new SpoolShoot(shooter, transfer, this::commandRpm, () -> fireBoth);
+        spool = new SpoolShoot(shooter, blocker, transfer, this::commandRpm, () -> fireBoth);
         new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1)
                 .whileActiveContinuous(spool);
 
@@ -195,7 +198,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         super.run();
 
         boolean nowFeeding = driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1
-                && !shooter.getBlockersDown();
+                && !blocker.getBlockersDown();
         if (nowFeeding && !feeding) {
             shotLog.addFirst(String.format("%s %.1f in | cmd %.0f | act %.0f | brg %.1f deg | %s",
                     spool.isLockedBoth() ? "BOTH" : (nectar ? "NEC" : "POL"), sol.distanceIn, commandRpm(), shooter.getRPM(),

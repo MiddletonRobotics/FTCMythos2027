@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.seattlesolvers.solverslib.command.CommandOpMode;
 import com.seattlesolvers.solverslib.gamepad.GamepadEx;
 
+import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Depollinator;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Indicator;
@@ -26,6 +27,7 @@ public class RedTeleOp extends CommandOpMode {
         Intake intake = new Intake(hardwareMap, telemetry);
         Depollinator depollinator = new Depollinator(hardwareMap, telemetry);
         Shooter shooter = new Shooter(hardwareMap, telemetry);
+        Blocker blocker = new Blocker(hardwareMap, telemetry);
         Indicator indicator = new Indicator(hardwareMap);
         Transfer transfer = new Transfer(hardwareMap, intake, indicator, telemetry, true);
 
@@ -44,7 +46,7 @@ public class RedTeleOp extends CommandOpMode {
         GamepadEx driver1 = new GamepadEx(gamepad1);
         GamepadEx driver2 = new GamepadEx(gamepad2);
 
-        bindings = new TeleOpBindings(true, driver1, driver2, drivetrain, intake, depollinator, transfer, shooter);
+        bindings = new TeleOpBindings(true, driver1, driver2, drivetrain, intake, depollinator, transfer, shooter, blocker);
 
         bindings.controlMap();
         bindings.configureDefaultCommands(0.0);

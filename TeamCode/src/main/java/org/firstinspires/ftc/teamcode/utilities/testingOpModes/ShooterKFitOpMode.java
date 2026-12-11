@@ -18,6 +18,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.commands.DrivetrainController;
 import org.firstinspires.ftc.teamcode.commands.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
+import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -49,6 +50,7 @@ public class ShooterKFitOpMode extends CommandOpMode {
 
     private Telemetry telem;
     private Shooter shooter;
+    private Blocker blocker;
     private Transfer transfer;
     private Drivetrain drivetrain;
     private GamepadEx driver1;
@@ -72,6 +74,7 @@ public class ShooterKFitOpMode extends CommandOpMode {
         drivetrain = new Drivetrain(hardwareMap);
         Intake intake = new Intake(hardwareMap, telem);
         shooter = new Shooter(hardwareMap, telem);
+        blocker = new Blocker(hardwareMap, telem);
         Indicator indicator = new Indicator(hardwareMap);
         transfer = new Transfer(hardwareMap, intake, indicator, telem, true);
         drivetrain.getFollower().setPose(new Pose(0, 0, 0));
@@ -95,7 +98,7 @@ public class ShooterKFitOpMode extends CommandOpMode {
         new GamepadButton(driver1, GamepadKeys.Button.A)
                 .whenPressed(new InstantCommand(transfer::toggleTransferServo));
 
-        spool = new SpoolShoot(shooter, transfer, () -> TEST_RPM, () -> FIRE_BOTH);
+        spool = new SpoolShoot(shooter, blocker, transfer, () -> TEST_RPM, () -> FIRE_BOTH);
         new Trigger(() -> driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1)
                 .whileActiveContinuous(spool);
 
@@ -113,7 +116,7 @@ public class ShooterKFitOpMode extends CommandOpMode {
 
         double rpm = shooter.getRPM();
         boolean nowFeeding = driver1.getTrigger(GamepadKeys.Trigger.RIGHT_TRIGGER) > 0.1
-                && !shooter.getBlockersDown();
+                && !blocker.getBlockersDown();
         if (nowFeeding && !feeding) {
             feedNectar = spool.isLockedNectar();
             feedBoth = spool.isLockedBoth();
