@@ -27,18 +27,19 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.utilities.AlliancePoses;
 import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
+import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
+import org.firstinspires.ftc.teamcode.utilities.ShotSolver;
 
 /**
  * Four ball auto, written once in RED coordinates (degrees, from the Pedro visualizer). The blue version is the same path
  * rotated 180 deg about the field center. Run it through RedFourBallAuto / BlueFourBallAuto.
- * At the end of the path it spools the shooter and fires both lanes for SHOOT_SECONDS, then stops.
+ * At the end of the path it shoots like teleop (RPM from ShotSolver for the robot's pose) from the POLLEN lane only,
+ * for SHOOT_SECONDS, then stops. Only pollen can be preloaded, so the auto never has nectar.
  */
 @Config
 public abstract class FourBallAuto extends LinearOpMode {
     // Shooting at the end of the path (tunable from the dashboard)
-    public static double SHOOT_RPM = 3600.0;      // fixed RPM, no aiming (same as ShooterTuning.FIXED_RPM)
     public static double SHOOT_SECONDS = 5.0;     // total shooter run time, spin-up included
-    public static boolean SHOOT_BOTH_LANES = true;
 
     private final boolean red;
     private final Pose start;
@@ -49,6 +50,7 @@ public abstract class FourBallAuto extends LinearOpMode {
     private Shooter shooter;
     private Blocker blocker;
     private Transfer transfer;
+    private final ShotSolver solver = new ShotSolver();
 
     protected FourBallAuto(boolean red) {
         this.red = red;
@@ -66,16 +68,22 @@ public abstract class FourBallAuto extends LinearOpMode {
     public Command autoRoutine() {
         return sequential(
                 follow(follower, path1FourBallStandard()),
-                shoot(SHOOT_SECONDS)
+                shootPollen(SHOOT_SECONDS)
         );
     }
 
+    /** Teleop's auto-RPM for the pollen lane at the current pose (up cell in its match-start state). */
+    private double pollenRpm() {
+        return solver.solve(follower.pose(), red, FieldConstants.startScoringCellUp(red), false).rpm;
+    }
+
     /**
-     * Spools the shooter and feeds balls (SpoolShoot: feeds only while the RPM is in tolerance) for the given time,
-     * then stops the flywheel and closes the blockers.
+     * Spools the shooter and feeds the pollen lane (SpoolShoot: feeds only while the RPM is in tolerance) for the
+     * given time, then stops the flywheel and closes the blockers. The lane is fixed to pollen so a stray color
+     * sensor reading can't switch it to the empty nectar lane.
      */
-    private Command shoot(double seconds) {
-        SpoolShoot spool = new SpoolShoot(shooter, blocker, transfer, () -> SHOOT_RPM, () -> SHOOT_BOTH_LANES);
+    private Command shootPollen(double seconds) {
+        SpoolShoot spool = new SpoolShoot(shooter, blocker, transfer, this::pollenRpm, false);
         ElapsedTime timer = new ElapsedTime();
         return Command.build()
                 .setStart(() -> {
@@ -106,6 +114,7 @@ public abstract class FourBallAuto extends LinearOpMode {
         follower = Constants.createFollower(hardwareMap);
         follower.setPose(start);
         follower.update();
+        solver.ensureTables();   // build the model tables during init, not mid-auto
 
         // show the live pose while the robot sits in init, so any drift
         // from moving it after INIT is visible before START

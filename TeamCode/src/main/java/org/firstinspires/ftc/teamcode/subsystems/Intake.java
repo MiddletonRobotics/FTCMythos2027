@@ -11,6 +11,7 @@ public class Intake extends SubsystemBase {
     private final Motor intakeMotor;
     private final SensorRevColorV3 intakeColor;
     private final Telemetry telemetry;
+    private BallColor ballColor = BallColor.UNKNOWN;
 
     // possible colors for color sensor
     public enum BallColor {
@@ -38,21 +39,25 @@ public class Intake extends SubsystemBase {
 
     @Override
     public void periodic() {
+        // Read the sensor ONCE per loop (each read is a slow I2C call); everything else uses the cached color.
+        // Intake is always constructed before Transfer, so this runs before Transfer.periodic() reads it.
         int red = intakeColor.red();
         int green = intakeColor.green();
         int blue = intakeColor.blue();
+        ballColor = classify(red, green, blue);
 
         telemetry.addData("Intake Red", red);
         telemetry.addData("Intake Green", green);
         telemetry.addData("Intake Blue", blue);
-        telemetry.addData("Intake Color", getBallColor().name());
+        telemetry.addData("Intake Color", ballColor.name());
     }
 
+    /** Ball color from this loop's sensor reading (UNKNOWN until the first periodic()). */
     public BallColor getBallColor() {
-        int red = intakeColor.red();
-        int green = intakeColor.green();
-        int blue = intakeColor.blue();
+        return ballColor;
+    }
 
+    private static BallColor classify(int red, int green, int blue) {
         if (red < 100 && green < 100 && blue < 100) {
             return BallColor.UNKNOWN;
         } else if ((red > 575 && green > 1175 && blue > 475) || (red > 400 && green > 1500 && blue > 800)) {

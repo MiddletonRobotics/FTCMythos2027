@@ -25,6 +25,8 @@ public class SpoolShoot extends CommandBase {
     private final Transfer transfer;
     private final DoubleSupplier desiredRPM;
     private final BooleanSupplier bothLanes;
+    // null = feed the lane the transfer has selected at start; otherwise always this lane (true = nectar)
+    private final Boolean fixedNectar;
     // Lane / mode are locked when the trigger is pressed, so the color sensor can't switch them mid-feed
     private boolean lockedNectar;
     private boolean lockedBoth;
@@ -40,11 +42,22 @@ public class SpoolShoot extends CommandBase {
     /** RPM is re-read every loop, so it can follow the robot's distance to the target. */
     /** bothLanes true = open both blockers and feed both lanes at once (match style). */
     public SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM, BooleanSupplier bothLanes) {
+        this(shooter, blocker, transfer, desiredRPM, bothLanes, null);
+    }
+
+    /** Always feeds one given lane (nectar = true), whatever the transfer has selected. Used by autos. */
+    public SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM, boolean nectarLane) {
+        this(shooter, blocker, transfer, desiredRPM, () -> false, nectarLane);
+    }
+
+    private SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM,
+                       BooleanSupplier bothLanes, Boolean fixedNectar) {
         this.shooter = shooter;
         this.blocker = blocker;
         this.transfer = transfer;
         this.desiredRPM = desiredRPM;
         this.bothLanes = bothLanes;
+        this.fixedNectar = fixedNectar;
 
         addRequirements(shooter, blocker, transfer);
     }
@@ -61,7 +74,7 @@ public class SpoolShoot extends CommandBase {
 
     @Override
     public void initialize() {
-        lockedNectar = transfer.isNectar();
+        lockedNectar = fixedNectar != null ? fixedNectar : transfer.isNectar();
         lockedBoth = bothLanes.getAsBoolean();
         if (!blocker.getBlockersDown()) {
             blocker.blockersDown();

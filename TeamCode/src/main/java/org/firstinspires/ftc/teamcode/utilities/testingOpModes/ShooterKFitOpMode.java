@@ -133,7 +133,7 @@ public class ShooterKFitOpMode extends CommandOpMode {
         feeding = nowFeeding;
 
         boolean nectar = transfer.isNectar();
-        double k = nectar ? ShooterTuning.K_NECTAR : ShooterTuning.K_POLLEN;
+        double k = ShooterTuning.K;
         telem.addData("TEST_RPM (setpoint)", "%.0f", TEST_RPM);
         telem.addData("Actual RPM", "%.0f", rpm);
         telem.addData("Error RPM", "%.0f", rpm - TEST_RPM);

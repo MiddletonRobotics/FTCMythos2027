@@ -54,7 +54,7 @@ Raw CAD measurements (real inches, from that tile corner), for redoing this from
 ## Known open issue: slow shots (parked 2026-12-09, user's call; reopen only if the user brings it up)
 
 Floor-shot tests (20 deg hood, landings measured from the flywheel shaft) show two groups of shots. Most are "fast"
-(k about 0.45, used for K_NECTAR / K_POLLEN). At 3500 RPM and above, about 30-50% come out about 15% slower
+(k about 0.45; the shared ShooterTuning.K is fit to these). At 3500 RPM and above, about 30-50% come out about 15% slower
 (k about 0.385-0.406) and land about 20 in short. At 2500 RPM every shot was fast.
 Data (inches): pollen 3500: 88 71 62 62 88 87 82 62 82 81; nectar 3500: 60 80 86 78 62 78 67 67 67 78;
 pollen 2500: 46 46 45 44 44 45 46 40 43 (a later session at 2500 spread 31-53 at feed power 1.0 / 0.6 / 0.4);

@@ -44,7 +44,7 @@ import java.util.Deque;
  * Gamepad 2: A  auto-RPM on/off (off = ShooterTuning.FIXED_RPM)
  *            X  toggle which cell is up (starts in the match-start state)
  *            BACK reset pose to the blue zeroing tile (red spot rotated 180 deg about the field center)
- *            dpad up/down  trim the CURRENT lane +/- 25 RPM
+ *            dpad up/down  trim the shared RPM +/- 25 (both balls)
  *            B  clear shot log
  */
 @Config
@@ -170,8 +170,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
     }
 
     private void trim(double d) {
-        if (transfer.isNectar()) ShooterTuning.TRIM_NECTAR_RPM += d;
-        else ShooterTuning.TRIM_POLLEN_RPM += d;
+        ShooterTuning.TRIM_RPM += d;   // one trim for both balls
     }
 
     private double commandRpm() {
@@ -230,8 +229,7 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         telem.addData("Bearing error (rear->cell)", "%.1f deg", bearing);
         telem.addData("Status", sol.status);
         telem.addData("Lane / k / trim", "%s / %.3f / %+.0f", nectar ? "NECTAR" : "POLLEN",
-                nectar ? ShooterTuning.K_NECTAR : ShooterTuning.K_POLLEN,
-                nectar ? ShooterTuning.TRIM_NECTAR_RPM : ShooterTuning.TRIM_POLLEN_RPM);
+                ShooterTuning.K, ShooterTuning.TRIM_RPM);
         telem.addData("Needed exit speed", "%.2f m/s", sol.v0);
         telem.addData("Command RPM", "%.0f", commandRpm());
         telem.addData("Actual RPM", "%.0f", shooter.getRPM());

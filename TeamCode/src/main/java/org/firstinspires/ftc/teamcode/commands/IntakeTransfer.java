@@ -18,26 +18,17 @@ public class IntakeTransfer extends CommandBase {
 
     private final double intakeSpeed;
     private final double transferSpeed;
+    // null = use the lane the transfer has selected when the command starts
+    private final TransferMotor requestedMotor;
     private TransferMotor transferMotor;
 
+    /** Runs the lane the transfer has selected when the command starts (nectar or pollen). */
     public IntakeTransfer(Intake intake, Transfer transfer, double speed) {
-        this.intake = intake;
-        this.transfer = transfer;
-        this.intakeSpeed = speed;
-        this.transferSpeed = speed;
-        this.transferMotor = TransferMotor.BOTH;
-
-        addRequirements(intake, transfer);
+        this(intake, transfer, speed, speed, null);
     }
 
     public IntakeTransfer(Intake intake, Transfer transfer, double speed, TransferMotor transferMotor) {
-        this.intake = intake;
-        this.transfer = transfer;
-        this.intakeSpeed = speed;
-        this.transferSpeed = speed;
-        this.transferMotor = transferMotor;
-
-        addRequirements(intake, transfer);
+        this(intake, transfer, speed, speed, transferMotor);
     }
 
     public IntakeTransfer(Intake intake, Transfer transfer, double intakeSpeed, double transferSpeed, TransferMotor transferMotor) {
@@ -45,14 +36,16 @@ public class IntakeTransfer extends CommandBase {
         this.transfer = transfer;
         this.intakeSpeed = intakeSpeed;
         this.transferSpeed = transferSpeed;
-        this.transferMotor = transferMotor;
+        this.requestedMotor = transferMotor;
 
         addRequirements(intake, transfer);
     }
 
     @Override
     public void initialize() {
-        if (transfer.isNectar()) {
+        if (requestedMotor != null) {
+            transferMotor = requestedMotor;
+        } else if (transfer.isNectar()) {
             transferMotor = TransferMotor.NECTAR;
         } else {
             transferMotor = TransferMotor.POLLEN;

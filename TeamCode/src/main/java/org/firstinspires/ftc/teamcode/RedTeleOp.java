@@ -19,6 +19,8 @@ import org.firstinspires.ftc.teamcode.utilities.PoseStorage;
 public class RedTeleOp extends CommandOpMode {
     private Drivetrain drivetrain;
     private String poseSource;
+    private Pose initPose;
+    private boolean poseSetAtStart = false;
     private TeleOpBindings bindings;
 
     @Override
@@ -34,13 +36,14 @@ public class RedTeleOp extends CommandOpMode {
         // Only a pose from a RED auto counts; anything else (no auto, or a leftover blue one) uses the start pose
         Pose autoPose = PoseStorage.take(true);
         if (autoPose != null) {
-            drivetrain.getFollower().setPose(autoPose);
+            initPose = autoPose;
             poseSource = "red auto";
         } else {
             // Assume the robot sits on the red zeroing tile (same pose as ShooterAutoRpmTest's reset)
-            drivetrain.getFollower().setPose(FieldConstants.startPose(true));
+            initPose = FieldConstants.startPose(true);
             poseSource = "red start tile";
         }
+        drivetrain.getFollower().setPose(initPose);
         this.drivetrain = drivetrain;
 
         GamepadEx driver1 = new GamepadEx(gamepad1);
@@ -54,6 +57,11 @@ public class RedTeleOp extends CommandOpMode {
 
     @Override
     public void run() {
+        // Set the pose again on the first loop after START, in case the Pinpoint reset during init overwrote it
+        if (!poseSetAtStart) {
+            drivetrain.getFollower().setPose(initPose);
+            poseSetAtStart = true;
+        }
         super.run();
         Pose pose = drivetrain.getFollower().pose();
         telemetry.addData("Pose source", poseSource);

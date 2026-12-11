@@ -19,14 +19,12 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
+import org.firstinspires.ftc.teamcode.utilities.ShooterTuning;
 import org.firstinspires.ftc.teamcode.utilities.ShotSolver;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class TeleOpBindings {
-    // constants
-    private static final int SHOOTER_DESIRED_RPM = 3100;   // used when auto-RPM is off
-
     private final GamepadEx driver1;
     private final boolean red;
     private final Drivetrain drivetrain;
@@ -59,7 +57,7 @@ public class TeleOpBindings {
     private final GamepadButton cycleBlockers;
 
     // DRIVER 2
-    private final GamepadButton autoRpmToggle;   // A: auto RPM from distance to the hive / fixed SHOOTER_DESIRED_RPM
+    private final GamepadButton autoRpmToggle;   // A: auto RPM from distance to the hive / fixed ShooterTuning.FIXED_RPM
     private final GamepadButton upCellToggle;    // X: which cell is up (starts in the match-start state)
     private final GamepadButton preSpinToggle;   // Y: keep the flywheel at the target RPM while not shooting
     private final GamepadButton spoolModeToggle; // B: driver 1 RT = SpoolShoot (auto-feed) / spin up the flywheel only
@@ -128,7 +126,7 @@ public class TeleOpBindings {
         // During a SpoolShoot, use the lane it locked (the color sensor may switch mid-feed)
         boolean nectar = spool != null && spool.isScheduled() ? spool.isLockedNectar() : transfer.isNectar();
         lastSolution = solver.solve(drivetrain.getFollower().pose(), red, scoringCellUp, nectar);
-        return autoRpm ? lastSolution.rpm : SHOOTER_DESIRED_RPM;
+        return autoRpm ? lastSolution.rpm : ShooterTuning.FIXED_RPM;
     }
 
     public void controlMap() {
@@ -184,9 +182,12 @@ public class TeleOpBindings {
         spoolShooting.whileActiveContinuous(spool);
         // Run the intake forward during a SpoolShoot (driver 1 can't use LT/LB then: they'd take the transfer
         // from SpoolShoot). Its own command, so spool stays scheduled and its locked lane stays readable.
-        spoolShooting.whileActiveContinuous(new StartEndCommand(
+        // Sets the power every loop, so releasing driver 1 X/Y mid-shot (which sets the intake to 0) can't stop it.
+        spoolShooting.whileActiveContinuous(new FunctionalCommand(
                 () -> intake.intake(1),
-                () -> intake.intake(0),
+                () -> intake.intake(1),
+                interrupted -> intake.intake(0),
+                () -> false,
                 intake
         ));
         new Trigger(() -> shooterForward.get() && !spoolMode).whileActiveContinuous(new FunctionalCommand(

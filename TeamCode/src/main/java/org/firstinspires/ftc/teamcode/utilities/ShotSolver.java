@@ -99,8 +99,12 @@ public class ShotSolver {
         };
     }
 
+    /**
+     * RPM is the SAME for both balls (user requirement): it is computed from the middle of the shaft and is the
+     * average of the two balls' models (which differ by only a few RPM), with one k and one trim. The nectar
+     * flag only picks the lane used for distanceIn / bearingErrorDeg (aim).
+     */
     public Solution solve(Pose robot, boolean red, boolean scoringCellUp, boolean nectar) {
-        ShotModel.Table t = table(nectar);
         double[] shaft = shaftXY(robot, nectar ? ShooterTuning.NECTAR_LANE_LEFT_IN : ShooterTuning.POLLEN_LANE_LEFT_IN);
         double dx = FieldConstants.hiveX(red) - shaft[0];
         double dy = FieldConstants.upCellY(scoringCellUp) - shaft[1];
@@ -110,16 +114,27 @@ public class ShotSolver {
         double fireDir = robot.heading() + Math.PI;
         double bearingErr = Math.toDegrees(wrap(Math.atan2(dy, dx) - fireDir));
 
-        double k = nectar ? ShooterTuning.K_NECTAR : ShooterTuning.K_POLLEN;
-        double trim = nectar ? ShooterTuning.TRIM_NECTAR_RPM : ShooterTuning.TRIM_POLLEN_RPM;
+        double[] mid = shaftXY(robot, 0.0);
+        double midDistIn = Math.hypot(FieldConstants.hiveX(red) - mid[0], FieldConstants.upCellY(scoringCellUp) - mid[1]);
+        Solution n = solveBall(midDistIn, true, scoringCellUp, mid);
+        Solution p = solveBall(midDistIn, false, scoringCellUp, mid);
+        double rpm = 0.5 * (n.rpm + p.rpm);
+        // Report the more limiting ball's status (pollen reaches less close in)
+        Status status = p.status != Status.OK ? p.status : n.status;
+        return new Solution(distIn, bearingErr, 0.5 * (n.v0 + p.v0), rpm, status);
+    }
+
+    private Solution solveBall(double distIn, boolean nectar, boolean scoringCellUp, double[] shaft) {
+        ShotModel.Table t = table(nectar);
+        double k = ShooterTuning.K;
+        double trim = ShooterTuning.TRIM_RPM;
 
         if (t.size() < 2) {
-            return new Solution(distIn, bearingErr, Double.NaN, ShooterTuning.FIXED_RPM, Status.NO_TABLE);
+            return new Solution(distIn, 0, Double.NaN, ShooterTuning.FIXED_RPM, Status.NO_TABLE);
         }
 
-        // Aim as if the hive were BASE_DISTANCE_TRIM_IN + the lane's DISTANCE_TRIM_*_IN closer (negative) or farther (positive)
-        double d = Math.max(0.0, distIn + BASE_DISTANCE_TRIM_IN
-                + (nectar ? ShooterTuning.DISTANCE_TRIM_NECTAR_IN : ShooterTuning.DISTANCE_TRIM_POLLEN_IN)) * IN_TO_M;
+        // Aim as if the hive were BASE_DISTANCE_TRIM_IN + DISTANCE_TRIM_IN closer (negative) or farther (positive)
+        double d = Math.max(0.0, distIn + BASE_DISTANCE_TRIM_IN + ShooterTuning.DISTANCE_TRIM_IN) * IN_TO_M;
         Status status = Status.OK;
         double v0 = t.v0For(d);
         double rpm;
@@ -139,7 +154,7 @@ public class ShotSolver {
         rpm = Math.max(ShooterTuning.MIN_RPM, Math.min(ShooterTuning.MAX_RPM, rpm));
         double side = (shaft[1] - FieldConstants.HIVE_PIVOT_Y_IN) * (scoringCellUp ? 1 : -1);
         if (status == Status.OK && side < 0) status = Status.WRONG_SIDE;
-        return new Solution(distIn, bearingErr, v0, rpm, status);
+        return new Solution(distIn, 0, v0, rpm, status);
     }
 
     public static double wrap(double a) {
