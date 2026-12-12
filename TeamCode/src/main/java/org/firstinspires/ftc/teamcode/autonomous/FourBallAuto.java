@@ -55,7 +55,7 @@ public abstract class FourBallAuto extends LinearOpMode {
     protected FourBallAuto(boolean red) {
         this.red = red;
         start = p(10.5, 34, 0);
-        point14BallStandard = p(60, 16.5, 90);
+        point14BallStandard = p(60, 16.5, 270);   // shooter is on the back: face away from the hive (+y)
         point14BallStandardControl1 = p(38, 8, 180);
     }
 
@@ -108,6 +108,7 @@ public abstract class FourBallAuto extends LinearOpMode {
         Intake intake = new Intake(hardwareMap, telemetry);
         Indicator indicator = new Indicator(hardwareMap);
         transfer = new Transfer(hardwareMap, intake, indicator, telemetry, red);
+        transfer.setPollenOnly(true);   // autos only have pollen: keep the lane gate on pollen
         shooter = new Shooter(hardwareMap, telemetry);
         blocker = new Blocker(hardwareMap, telemetry);
 
