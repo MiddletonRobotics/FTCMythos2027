@@ -12,9 +12,14 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 @Config
 @Configurable
 public class Blocker extends SubsystemBase {
-    // blocker servo angles in degrees (UP = open/feeding, DOWN = closed; swapped 2026-12-10, they were reversed)
-    public static double BLOCKER_UP_ANGLE = 0.0;
-    public static double BLOCKER_DOWN_ANGLE = 90.0;
+    // Blocker servo angles in degrees (UP = open/feeding, DOWN = closed; swapped 2026-12-10, they were reversed).
+    // Each servo has its own pair: the two are on opposite lanes and may be mounted mirror-image, so the same
+    // angle can swing them opposite ways. Tune pollen live from Dashboard/Panels. Keep angles a little off 0 / 355:
+    // at the very end of the range a servo can push into a hard stop (or, on an encoder servo, wrap) and jitter.
+    public static double NECTAR_UP_ANGLE = 0.0;
+    public static double NECTAR_DOWN_ANGLE = 90.0;
+    public static double POLLEN_UP_ANGLE = 0.0;
+    public static double POLLEN_DOWN_ANGLE = 90.0;
 
     private final ServoEx pollenBlocker;
     private final ServoEx nectarBlocker;
@@ -39,22 +44,22 @@ public class Blocker extends SubsystemBase {
     }
 
     public void pollenBlockerUp() {
-        pollenBlocker.set(BLOCKER_UP_ANGLE);
+        pollenBlocker.set(POLLEN_UP_ANGLE);
         pollenBlockerDown = false;
     }
 
     public void pollenBlockerDown() {
-        pollenBlocker.set(BLOCKER_DOWN_ANGLE);
+        pollenBlocker.set(POLLEN_DOWN_ANGLE);
         pollenBlockerDown = true;
     }
 
     public void nectarBlockerUp() {
-        nectarBlocker.set(BLOCKER_UP_ANGLE);
+        nectarBlocker.set(NECTAR_UP_ANGLE);
         nectarBlockerDown = false;
     }
 
     public void nectarBlockerDown() {
-        nectarBlocker.set(BLOCKER_DOWN_ANGLE);
+        nectarBlocker.set(NECTAR_DOWN_ANGLE);
         nectarBlockerDown = true;
     }
 
