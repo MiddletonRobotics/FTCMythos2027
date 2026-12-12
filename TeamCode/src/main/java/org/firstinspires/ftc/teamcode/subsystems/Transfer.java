@@ -26,6 +26,8 @@ public class Transfer extends SubsystemBase {
 
     private final boolean isAllianceRed;
     private boolean isNectar = false;
+    // Autos only ever have pollen: when set, the color sensor can't move the transfer servo to the nectar lane
+    private boolean pollenOnly = false;
 
     public Transfer(final HardwareMap hMap, Intake intake, Indicator indicator, Telemetry telemetry, boolean isAllianceRed) {
         nectarMotor = new Motor(hMap, "nectarMotor", Motor.GoBILDA.RPM_312);
@@ -49,7 +51,12 @@ public class Transfer extends SubsystemBase {
     public void periodic() {
         // transfer servo update from color sensor
         Intake.BallColor color = intake.getBallColor();
-        if (color == Intake.BallColor.POLLEN) {
+        if (pollenOnly) {
+            // hold the pollen lane; ignore nectar readings (stray colors in auto)
+            setTransferServo(SERVO_POLLEN);
+            isNectar = false;
+            indicator.set(Indicator.LightState.YELLOW);
+        } else if (color == Intake.BallColor.POLLEN) {
             setTransferServo(SERVO_POLLEN);
             isNectar = false;
             indicator.set(Indicator.LightState.YELLOW);
@@ -72,6 +79,16 @@ public class Transfer extends SubsystemBase {
             setTransferServo(SERVO_NECTAR);
             indicator.set(isAllianceRed ? Indicator.LightState.RED : Indicator.LightState.BLUE);
         } else {
+            setTransferServo(SERVO_POLLEN);
+            indicator.set(Indicator.LightState.YELLOW);
+        }
+    }
+
+    /** Locks the transfer to the pollen lane (true) so the color sensor can't switch it. Used by autos. */
+    public void setPollenOnly(boolean pollenOnly) {
+        this.pollenOnly = pollenOnly;
+        if (pollenOnly) {
+            isNectar = false;
             setTransferServo(SERVO_POLLEN);
             indicator.set(Indicator.LightState.YELLOW);
         }
