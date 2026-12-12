@@ -59,7 +59,7 @@ public class TeleOpBindings {
     // DRIVER 2
     private final GamepadButton autoRpmToggle;   // A: auto RPM from distance to the hive / fixed ShooterTuning.FIXED_RPM
     private final GamepadButton upCellToggle;    // X: which cell is up (starts in the match-start state)
-    private final GamepadButton preSpinToggle;   // Y: keep the flywheel at the target RPM while not shooting
+    private final GamepadButton preSpinToggle;   // Y: idle the flywheel at ShooterTuning.PRESPIN_RPM while not shooting
     private final GamepadButton spoolModeToggle; // B: driver 1 RT = SpoolShoot (auto-feed) / spin up the flywheel only
     private final GamepadButton zeroLeft;        // DPAD_LEFT: re-zero odometry on the zeroing tile on the drivers' LEFT
     private final GamepadButton zeroRight;       // DPAD_RIGHT: re-zero odometry on the zeroing tile on the drivers' RIGHT
@@ -238,11 +238,11 @@ public class TeleOpBindings {
         }));
 
         // Pre-spin runs whenever no shooting command holds the shooter (driver 1 RT still takes over, and
-        // on release the flywheel goes straight back to pre-spin speed). Commands only run after START,
+        // on release the flywheel drops back to ShooterTuning.PRESPIN_RPM). Commands only run after START,
         // and preSpin starts false, so the flywheel never spins during init.
         shooter.setDefaultCommand(new RunCommand(() -> {
             if (preSpin) {
-                shooter.setVelocity(targetRpm());
+                shooter.setVelocity(ShooterTuning.PRESPIN_RPM);
                 preSpinRunning = true;
             } else if (preSpinRunning) {
                 shooter.set(0);
