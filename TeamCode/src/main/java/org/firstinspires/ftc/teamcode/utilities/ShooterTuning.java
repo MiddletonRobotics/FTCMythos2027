@@ -21,7 +21,9 @@ public class ShooterTuning {
     public static double MAX_RPM = 5000.0;     // tested 2026-12-08: holds 5000
     public static double MIN_RPM = 1500.0;
     public static double FIXED_RPM = 3100.0;   // used when auto-RPM is off (teleop, tests) and by FourBallAuto's shot
-    public static double PRESPIN_RPM = 800.0;  // teleop pre-spin (gp2 Y): low idle so spin-up to the shot RPM is shorter
+    // Teleop pre-spin (gp2 dpad down) idles at this fraction of the live shot RPM (user, 2026-12-11: 50%, a
+    // higher idle took too much current from the rest of the robot). The integral is held, not learned, at idle.
+    public static double PRESPIN_FRACTION = 0.5;
 
     // Flywheel shaft relative to the Pedro robot center (inches, +forward = intake side, +left)
     public static double SHAFT_FORWARD_IN = -6.56;

@@ -25,6 +25,9 @@ public class SpoolShoot extends CommandBase {
     private final Transfer transfer;
     private final DoubleSupplier desiredRPM;
     private final BooleanSupplier bothLanes;
+    // true at the end = leave the flywheel running (no shooter.set(0)), so the integral bias survives and the
+    // shooter's default command (teleop pre-spin) takes over next loop
+    private final BooleanSupplier keepSpinningOnEnd;
     // null = feed the lane the transfer has selected at start; otherwise always this lane (true = nectar)
     private final Boolean fixedNectar;
     // Lane / mode are locked when the trigger is pressed, so the color sensor can't switch them mid-feed
@@ -42,22 +45,29 @@ public class SpoolShoot extends CommandBase {
     /** RPM is re-read every loop, so it can follow the robot's distance to the target. */
     /** bothLanes true = open both blockers and feed both lanes at once (match style). */
     public SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM, BooleanSupplier bothLanes) {
-        this(shooter, blocker, transfer, desiredRPM, bothLanes, null);
+        this(shooter, blocker, transfer, desiredRPM, bothLanes, null, () -> false);
+    }
+
+    /** keepSpinningOnEnd true = don't stop the flywheel when the command ends (teleop pre-spin). */
+    public SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM,
+                      BooleanSupplier bothLanes, BooleanSupplier keepSpinningOnEnd) {
+        this(shooter, blocker, transfer, desiredRPM, bothLanes, null, keepSpinningOnEnd);
     }
 
     /** Always feeds one given lane (nectar = true), whatever the transfer has selected. Used by autos. */
     public SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM, boolean nectarLane) {
-        this(shooter, blocker, transfer, desiredRPM, () -> false, nectarLane);
+        this(shooter, blocker, transfer, desiredRPM, () -> false, nectarLane, () -> false);
     }
 
     private SpoolShoot(Shooter shooter, Blocker blocker, Transfer transfer, DoubleSupplier desiredRPM,
-                       BooleanSupplier bothLanes, Boolean fixedNectar) {
+                       BooleanSupplier bothLanes, Boolean fixedNectar, BooleanSupplier keepSpinningOnEnd) {
         this.shooter = shooter;
         this.blocker = blocker;
         this.transfer = transfer;
         this.desiredRPM = desiredRPM;
         this.bothLanes = bothLanes;
         this.fixedNectar = fixedNectar;
+        this.keepSpinningOnEnd = keepSpinningOnEnd;
 
         addRequirements(shooter, blocker, transfer);
     }
@@ -90,16 +100,15 @@ public class SpoolShoot extends CommandBase {
 
         double currentRPM = shooter.getRPM();
         if (currentRPM >= target - RPM_TOLERANCE_LOW && currentRPM <= target + RPM_TOLERANCE_HIGH) {
+            // Both blockers always open (single-lane opening only opened the wrong side on the robot);
+            // only the locked lane's transfer motor feeds
+            blocker.blockersUp();
             if (lockedBoth) {
-                blocker.blockersUp();
                 transfer.setTransferMotors(-FEED_POWER);
             } else if (lockedNectar) {
-                // Only the locked lane: its blocker opens and its transfer motor feeds
-                blocker.laneBlockerUp(true);
                 transfer.setNectarMotor(-FEED_POWER);
                 transfer.setPollenMotor(0);
             } else {
-                blocker.laneBlockerUp(false);
                 transfer.setPollenMotor(-FEED_POWER);
                 transfer.setNectarMotor(0);
             }
@@ -110,7 +119,9 @@ public class SpoolShoot extends CommandBase {
 
     @Override
     public void end(boolean interrupted) {
-        shooter.set(0);
+        if (!keepSpinningOnEnd.getAsBoolean()) {
+            shooter.set(0);
+        }
         transfer.setTransferMotors(0);
         blocker.blockersDown();
     }

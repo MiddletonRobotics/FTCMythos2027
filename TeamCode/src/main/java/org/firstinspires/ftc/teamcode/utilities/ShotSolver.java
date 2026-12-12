@@ -105,7 +105,16 @@ public class ShotSolver {
      * flag only picks the lane used for distanceIn / bearingErrorDeg (aim).
      */
     public Solution solve(Pose robot, boolean red, boolean scoringCellUp, boolean nectar) {
-        double[] shaft = shaftXY(robot, nectar ? ShooterTuning.NECTAR_LANE_LEFT_IN : ShooterTuning.POLLEN_LANE_LEFT_IN);
+        return solve(robot, red, scoringCellUp,
+                nectar ? ShooterTuning.NECTAR_LANE_LEFT_IN : ShooterTuning.POLLEN_LANE_LEFT_IN);
+    }
+
+    /**
+     * Same as above, but aims from any point on the shaft (aimLeftIn = sideways offset from the shaft middle, +left).
+     * 0 aims the middle of the shaft: used when both lanes fire at once (each ball lands ~3.3 in to its side).
+     */
+    public Solution solve(Pose robot, boolean red, boolean scoringCellUp, double aimLeftIn) {
+        double[] shaft = shaftXY(robot, aimLeftIn);
         double dx = FieldConstants.hiveX(red) - shaft[0];
         double dy = FieldConstants.upCellY(scoringCellUp) - shaft[1];
         double distIn = Math.hypot(dx, dy);
