@@ -64,6 +64,20 @@ public class TeleOpBindings {
     private final GamepadButton zeroLeft;        // DPAD_LEFT: re-zero odometry on the zeroing tile on the drivers' LEFT
     private final GamepadButton zeroRight;       // DPAD_RIGHT: re-zero odometry on the zeroing tile on the drivers' RIGHT
 
+    // Intake
+    private final GamepadButton D2intakeIn;
+    private final GamepadButton  D2intakeOut;
+
+    // Transfer
+    private final GamepadButton D2transferSideIn;
+    private final GamepadButton D2transferSideOut;
+    private final GamepadButton D2transferForward;
+    private final GamepadButton D2transferToggle;
+
+    // Shooter
+    private final Trigger D2shooterForward;
+    private final GamepadButton D2cycleBlockers;
+
     // MISC
     private final ShotSolver solver = new ShotSolver();
     private boolean autoRpm = true;
@@ -119,6 +133,9 @@ public class TeleOpBindings {
         spoolModeToggle = new GamepadButton(driver2, GamepadKeys.Button.B);
         zeroLeft = new GamepadButton(driver2, GamepadKeys.Button.DPAD_LEFT);
         zeroRight = new GamepadButton(driver2, GamepadKeys.Button.DPAD_RIGHT);
+        shooterForward = new Trigger(driver2, GamepadKeys.Trigger.RIGHT_TRIGGER);
+        intakeIn = new GamepadButton(driver2, GamepadKeys.Button.DPAD_UP);
+
     }
 
     /** True while driver 1 holds RT in SpoolShoot mode. */
