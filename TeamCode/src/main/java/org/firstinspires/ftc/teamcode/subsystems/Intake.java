@@ -2,14 +2,14 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
-import com.seattlesolvers.solverslib.hardware.SensorRevColorV3;
+// import com.seattlesolvers.solverslib.hardware.SensorRevColorV3;   // color sensor disabled; transfer servo is switched by hand
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Intake extends SubsystemBase {
     private final Motor intakeMotor;
-    private final SensorRevColorV3 intakeColor;
+    // private final SensorRevColorV3 intakeColor;   // color sensor disabled
     private final Telemetry telemetry;
     private BallColor ballColor = BallColor.UNKNOWN;
 
@@ -27,7 +27,7 @@ public class Intake extends SubsystemBase {
 
     public Intake(final HardwareMap hMap, Telemetry telemetry) {
         intakeMotor = new Motor(hMap, "intakeMotor", Motor.GoBILDA.RPM_435);
-        intakeColor = new SensorRevColorV3(hMap, "intakeColor");
+        // intakeColor = new SensorRevColorV3(hMap, "intakeColor");   // color sensor disabled
         this.telemetry = telemetry;
 
         intakeMotor.setRunMode(Motor.RunMode.RawPower);
@@ -39,17 +39,18 @@ public class Intake extends SubsystemBase {
 
     @Override
     public void periodic() {
+        // Color sensor disabled: the transfer servo is switched by hand, so ballColor stays UNKNOWN.
         // Read the sensor ONCE per loop (each read is a slow I2C call); everything else uses the cached color.
         // Intake is always constructed before Transfer, so this runs before Transfer.periodic() reads it.
-        int red = intakeColor.red();
-        int green = intakeColor.green();
-        int blue = intakeColor.blue();
-        ballColor = classify(red, green, blue);
-
-        telemetry.addData("Intake Red", red);
-        telemetry.addData("Intake Green", green);
-        telemetry.addData("Intake Blue", blue);
-        telemetry.addData("Intake Color", ballColor.name());
+        // int red = intakeColor.red();
+        // int green = intakeColor.green();
+        // int blue = intakeColor.blue();
+        // ballColor = classify(red, green, blue);
+        //
+        // telemetry.addData("Intake Red", red);
+        // telemetry.addData("Intake Green", green);
+        // telemetry.addData("Intake Blue", blue);
+        // telemetry.addData("Intake Color", ballColor.name());
     }
 
     /** Ball color from this loop's sensor reading (UNKNOWN until the first periodic()). */

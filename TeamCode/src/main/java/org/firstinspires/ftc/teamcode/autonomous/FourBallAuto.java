@@ -40,13 +40,18 @@ import org.firstinspires.ftc.teamcode.utilities.ShotSolver;
 public abstract class FourBallAuto extends LinearOpMode {
     // Shooting at the end of the path (tunable from the dashboard)
     public static double SHOOT_SECONDS = 5.0;     // total shooter run time, spin-up included
+    // Auto-only distance trim (in, negative = aim shorter). Balls landed ~4 in long in auto; teleop is unaffected.
+    public static double AUTO_DISTANCE_TRIM_IN = -4.0;
 
     private final boolean red;
     private final Pose start;
     private final Pose point14BallStandard;
     private final Pose point14BallStandardControl1;
+    private final Pose point24BallStandard;
+    private final Pose point24BallStandardControl1;
 
     private Follower follower;
+    private Intake intake;
     private Shooter shooter;
     private Blocker blocker;
     private Transfer transfer;
@@ -57,6 +62,8 @@ public abstract class FourBallAuto extends LinearOpMode {
         start = p(10.5, 34, 0);
         point14BallStandard = p(60, 16.5, 270);   // shooter is on the back: face away from the hive (+y)
         point14BallStandardControl1 = p(38, 8, 180);
+        point24BallStandard = p(14, 92, 0);
+        point24BallStandardControl1 = p(22, 47.87, 0);
     }
 
     /** Red-coordinate pose (degrees, as the Pedro visualizer gives it) -> this auto's alliance. */
@@ -68,19 +75,22 @@ public abstract class FourBallAuto extends LinearOpMode {
     public Command autoRoutine() {
         return sequential(
                 follow(follower, path1FourBallStandard()),
-                shootPollen(SHOOT_SECONDS)
+                shootPollen(SHOOT_SECONDS),
+                follow(follower, path2FourBallStandard())
         );
     }
 
     /** Teleop's auto-RPM for the pollen lane at the current pose (up cell in its match-start state). */
     private double pollenRpm() {
+        solver.extraDistanceTrimIn = AUTO_DISTANCE_TRIM_IN;   // read each call so Dashboard edits apply live
         return solver.solve(follower.pose(), red, FieldConstants.startScoringCellUp(red), false).rpm;
     }
 
     /**
      * Spools the shooter and feeds the pollen lane (SpoolShoot: feeds only while the RPM is in tolerance) for the
      * given time, then stops the flywheel and closes the blockers. The lane is fixed to pollen so a stray color
-     * sensor reading can't switch it to the empty nectar lane.
+     * sensor reading can't switch it to the empty nectar lane. The intake runs forward the whole time (like teleop's
+     * SpoolShoot) so balls keep moving into the transfer, and stops at the end.
      */
     private Command shootPollen(double seconds) {
         SpoolShoot spool = new SpoolShoot(shooter, blocker, transfer, this::pollenRpm, false);
@@ -89,10 +99,17 @@ public abstract class FourBallAuto extends LinearOpMode {
                 .setStart(() -> {
                     timer.reset();
                     spool.initialize();
+                    intake.intake(1);
                 })
-                .setExecute(spool::execute)
+                .setExecute(() -> {
+                    spool.execute();
+                    intake.intake(1);
+                })
                 .setDone(() -> timer.seconds() >= seconds)
-                .setEnd(endCondition -> spool.end(false));
+                .setEnd(endCondition -> {
+                    spool.end(false);
+                    intake.intake(0);
+                });
     }
 
     @Override
@@ -105,7 +122,7 @@ public abstract class FourBallAuto extends LinearOpMode {
         // Subsystems are SolversLib ones: they register with its CommandScheduler, which only runs their periodic().
         // Reset it so nothing from a previous opmode lingers.
         CommandScheduler.getInstance().reset();
-        Intake intake = new Intake(hardwareMap, telemetry);
+        intake = new Intake(hardwareMap, telemetry);
         Indicator indicator = new Indicator(hardwareMap);
         transfer = new Transfer(hardwareMap, intake, indicator, telemetry, red);
         transfer.setPollenOnly(true);   // autos only have pollen: keep the lane gate on pollen
@@ -153,6 +170,11 @@ public abstract class FourBallAuto extends LinearOpMode {
                     target.x() - pose.x(), target.y() - pose.y(),
                     Math.hypot(target.x() - pose.x(), target.y() - pose.y()));
 
+            solver.extraDistanceTrimIn = AUTO_DISTANCE_TRIM_IN;
+            ShotSolver.Solution shot = solver.solve(pose, red, FieldConstants.startScoringCellUp(red), false);
+            telemetry.addData("Pollen shot", "rpm %.0f, dist %.1f in, %s (trim %.1f in)",
+                    shot.rpm, shot.distanceIn, shot.status, AUTO_DISTANCE_TRIM_IN);
+
             if (follower.currentPath() != null) {
                 telemetry.addData("Path number", follower.pathIndex());
                 telemetry.addData("Path distance remaining (in)", "%.2f", follower.distanceToEndpoint());
@@ -175,5 +197,9 @@ public abstract class FourBallAuto extends LinearOpMode {
 
     public Path path1FourBallStandard() {
         return Paths.curve(start, point14BallStandardControl1, point14BallStandard).linear(start, point14BallStandard);
+    }
+
+    public Path path2FourBallStandard() {
+        return Paths.curve(point14BallStandard, point24BallStandardControl1, point24BallStandard).linear(point14BallStandard, point24BallStandard);
     }
 }

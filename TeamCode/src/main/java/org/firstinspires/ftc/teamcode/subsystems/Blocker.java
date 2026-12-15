@@ -34,7 +34,7 @@ public class Blocker extends SubsystemBase {
         nectarBlocker = new ServoEx(hMap, "nectarBlocker", 0, 355);
         this.telemetry = telemetry;
 
-        blockersDown();   // start closed, same resting state as after a shot
+        blockersDown();   // init at DOWN_ANGLE (90): the user confirmed this is the right init position (2026-12-12)
     }
 
     @Override

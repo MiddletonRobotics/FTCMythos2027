@@ -28,7 +28,7 @@ public class Constants {
                 c.frontRightName.set("frontRight");
                 c.backRightName.set("backRight");
 
-                // Set 2026-12-11 from a wheels-up stick test (front left was right, the other three were flipped)
+                // 2026-12-12: front left was right, the other three were flipped; flipped BL, FR, BR
                 c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
                 c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
                 c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);

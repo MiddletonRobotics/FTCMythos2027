@@ -9,7 +9,9 @@ import com.pedropathing.math.Pose;
 public class ShotSolver {
     private static final double IN_TO_M = 0.0254;
     // Fixed distance trim for both balls (in): aims this much shorter. Not live-editable on purpose.
-    private static final double BASE_DISTANCE_TRIM_IN = -1.0;
+    private static final double BASE_DISTANCE_TRIM_IN = -3.5;
+    // Extra trim for THIS solver only (in, negative = shorter). Autos set it; teleop's solver leaves it at 0.
+    public double extraDistanceTrimIn = 0.0;
 
     // WRONG_SIDE: shooter is on the pivot's far side from the up cell; its opening faces away from you
     // CLOSE: inside the centroid shot's reach but can still score low in the opening (RPM held at its minimum)
@@ -143,7 +145,8 @@ public class ShotSolver {
         }
 
         // Aim as if the hive were BASE_DISTANCE_TRIM_IN + DISTANCE_TRIM_IN closer (negative) or farther (positive)
-        double d = Math.max(0.0, distIn + BASE_DISTANCE_TRIM_IN + ShooterTuning.DISTANCE_TRIM_IN) * IN_TO_M;
+        double d = Math.max(0.0, distIn + BASE_DISTANCE_TRIM_IN + ShooterTuning.DISTANCE_TRIM_IN
+                + extraDistanceTrimIn) * IN_TO_M;
         Status status = Status.OK;
         double v0 = t.v0For(d);
         double rpm;

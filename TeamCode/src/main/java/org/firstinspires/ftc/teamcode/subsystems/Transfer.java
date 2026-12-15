@@ -49,26 +49,28 @@ public class Transfer extends SubsystemBase {
 
     @Override
     public void periodic() {
-        // transfer servo update from color sensor
-        Intake.BallColor color = intake.getBallColor();
         if (pollenOnly) {
-            // hold the pollen lane; ignore nectar readings (stray colors in auto)
+            // hold the pollen lane (autos)
             setTransferServo(SERVO_POLLEN);
             isNectar = false;
             indicator.set(Indicator.LightState.YELLOW);
-        } else if (color == Intake.BallColor.POLLEN) {
-            setTransferServo(SERVO_POLLEN);
-            isNectar = false;
-            indicator.set(Indicator.LightState.YELLOW);
-        } else if (color == Intake.BallColor.RED_NECTAR) {
-            setTransferServo(SERVO_NECTAR);
-            isNectar = true;
-            indicator.set(Indicator.LightState.RED);
-        } else if (color == Intake.BallColor.BLUE_NECTAR) {
-            setTransferServo(SERVO_NECTAR);
-            isNectar = true;
-            indicator.set(Indicator.LightState.BLUE);
         }
+        // Color sensor disabled: the transfer servo is switched by hand (toggleTransferServo).
+        // transfer servo update from color sensor
+        // Intake.BallColor color = intake.getBallColor();
+        // } else if (color == Intake.BallColor.POLLEN) {
+        //     setTransferServo(SERVO_POLLEN);
+        //     isNectar = false;
+        //     indicator.set(Indicator.LightState.YELLOW);
+        // } else if (color == Intake.BallColor.RED_NECTAR) {
+        //     setTransferServo(SERVO_NECTAR);
+        //     isNectar = true;
+        //     indicator.set(Indicator.LightState.RED);
+        // } else if (color == Intake.BallColor.BLUE_NECTAR) {
+        //     setTransferServo(SERVO_NECTAR);
+        //     isNectar = true;
+        //     indicator.set(Indicator.LightState.BLUE);
+        // }
 
         telemetry.addData("Transfer State", isNectar ? "Nectar" : "Pollen");
     }
