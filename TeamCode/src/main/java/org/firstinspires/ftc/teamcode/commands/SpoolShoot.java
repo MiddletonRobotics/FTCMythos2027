@@ -72,6 +72,11 @@ public class SpoolShoot extends CommandBase {
         addRequirements(shooter, blocker, transfer);
     }
 
+    /** True when the flywheel is close enough to the target RPM to feed. */
+    public static boolean atSpeed(double currentRPM, double targetRPM) {
+        return currentRPM >= targetRPM - RPM_TOLERANCE_LOW && currentRPM <= targetRPM + RPM_TOLERANCE_HIGH;
+    }
+
     /** Lane this shot feeds (valid while the command is scheduled). */
     public boolean isLockedNectar() {
         return lockedNectar;
@@ -98,8 +103,7 @@ public class SpoolShoot extends CommandBase {
         double target = desiredRPM.getAsDouble();
         shooter.setVelocity(target);
 
-        double currentRPM = shooter.getRPM();
-        if (currentRPM >= target - RPM_TOLERANCE_LOW && currentRPM <= target + RPM_TOLERANCE_HIGH) {
+        if (atSpeed(shooter.getRPM(), target)) {
             // Both blockers always open (single-lane opening only opened the wrong side on the robot);
             // only the locked lane's transfer motor feeds
             blocker.blockersUp();

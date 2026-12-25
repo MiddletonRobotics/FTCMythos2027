@@ -24,6 +24,8 @@ public class ShooterTuning {
     // Teleop pre-spin (gp2 dpad down) idles at this fraction of the live shot RPM (user, 2026-12-11: 50%, a
     // higher idle took too much current from the rest of the robot). The integral is held, not learned, at idle.
     public static double PRESPIN_FRACTION = 0.5;
+    // shootLight counts the robot as facing the hive when the aim error is within this many degrees
+    public static double SHOOT_LIGHT_AIM_DEG = 3.0;
 
     // Flywheel shaft relative to the Pedro robot center (inches, +forward = intake side, +left)
     public static double SHAFT_FORWARD_IN = -6.56;

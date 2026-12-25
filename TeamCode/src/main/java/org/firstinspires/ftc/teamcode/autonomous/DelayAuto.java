@@ -43,8 +43,9 @@ public abstract class DelayAuto extends LinearOpMode {
     public static double START_DELAY_SECONDS = 15.0;
     // Shooting after the first path (tunable from the dashboard)
     public static double SHOOT_SECONDS = 5.0;     // total shooter run time, spin-up included
-    // Auto-only distance trim (in, negative = aim shorter). Balls landed ~4 in long in auto; teleop is unaffected.
-    public static double AUTO_DISTANCE_TRIM_IN = -4.0;
+    // Auto-only distance trim (in, negative = aim shorter); teleop is unaffected. It does nothing once the shot is
+    // already at the model's minimum RPM (closer than about 38 in): move the shooting spot instead.
+    public static double AUTO_DISTANCE_TRIM_IN = 0.0;
 
     private final boolean red;
     private final Pose start;
@@ -62,8 +63,8 @@ public abstract class DelayAuto extends LinearOpMode {
     protected DelayAuto(boolean red) {
         this.red = red;
         start = p(62.5, 133, 270);
-        path1 = p(62.5, 120, 90);        // shooting position
-        point2Start = p(62.5, 120, 90);
+        path1 = p(62.5, 128, 90);        // shooting position (120 was too close to the flipped cell)
+        point2Start = p(62.5, 128, 90);
         point2 = p(15, 120, 180);        // park
     }
 
@@ -90,10 +91,10 @@ public abstract class DelayAuto extends LinearOpMode {
                 .setDone(() -> timer.seconds() >= seconds);
     }
 
-    /** Teleop's auto-RPM for the pollen lane at the current pose (up cell in its match-start state). */
+    /** Teleop's auto-RPM for the pollen lane at the current pose (partner has flipped the hive by now, so the OTHER cell is up). */
     private double pollenRpm() {
         solver.extraDistanceTrimIn = AUTO_DISTANCE_TRIM_IN;   // read each call so Dashboard edits apply live
-        return solver.solve(follower.pose(), red, FieldConstants.startScoringCellUp(red), false).rpm;
+        return solver.solve(AlliancePoses.autoToField(follower.pose(), red), red, !FieldConstants.startScoringCellUp(red), false).rpm;
     }
 
     /**
@@ -133,8 +134,8 @@ public abstract class DelayAuto extends LinearOpMode {
         // Reset it so nothing from a previous opmode lingers.
         CommandScheduler.getInstance().reset();
         intake = new Intake(hardwareMap, telemetry);
-        Indicator indicator = new Indicator(hardwareMap);
-        transfer = new Transfer(hardwareMap, intake, indicator, telemetry, red);
+        Indicator switchLight = new Indicator(hardwareMap, "switchLight");
+        transfer = new Transfer(hardwareMap, intake, switchLight, telemetry, red);
         transfer.setPollenOnly(true);   // autos only have pollen: keep the lane gate on pollen
         shooter = new Shooter(hardwareMap, telemetry);
         blocker = new Blocker(hardwareMap, telemetry);
@@ -164,7 +165,7 @@ public abstract class DelayAuto extends LinearOpMode {
             CommandScheduler.getInstance().run();   // subsystem periodic() (shooter integral, lane color sensor)
             Scheduler.execute();
             Pose pose = follower.pose();
-            PoseStorage.save(pose, red);
+            PoseStorage.save(AlliancePoses.autoToField(pose, red), red);
 
             telemetry.addData("Alliance", red ? "RED" : "BLUE");
             telemetry.addData("Auto time (s)", "%.1f", autoTimer.seconds());
@@ -186,7 +187,7 @@ public abstract class DelayAuto extends LinearOpMode {
                     Math.hypot(target.x() - pose.x(), target.y() - pose.y()));
 
             solver.extraDistanceTrimIn = AUTO_DISTANCE_TRIM_IN;
-            ShotSolver.Solution shot = solver.solve(pose, red, FieldConstants.startScoringCellUp(red), false);
+            ShotSolver.Solution shot = solver.solve(AlliancePoses.autoToField(pose, red), red, !FieldConstants.startScoringCellUp(red), false);
             telemetry.addData("Pollen shot", "rpm %.0f, dist %.1f in, %s (trim %.1f in)",
                     shot.rpm, shot.distanceIn, shot.status, AUTO_DISTANCE_TRIM_IN);
 

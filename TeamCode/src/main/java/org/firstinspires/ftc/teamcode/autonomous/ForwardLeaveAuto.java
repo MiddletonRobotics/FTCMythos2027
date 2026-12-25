@@ -59,7 +59,7 @@ public abstract class ForwardLeaveAuto extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Scheduler.execute();
-            PoseStorage.save(follower.pose(), red);
+            PoseStorage.save(AlliancePoses.autoToField(follower.pose(), red), red);
 
             telemetry.addData("Alliance", red ? "RED" : "BLUE");
             telemetry.addData("x", follower.pose().x());

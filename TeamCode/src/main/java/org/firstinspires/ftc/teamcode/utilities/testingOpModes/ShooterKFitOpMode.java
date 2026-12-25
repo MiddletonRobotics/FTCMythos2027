@@ -75,8 +75,8 @@ public class ShooterKFitOpMode extends CommandOpMode {
         Intake intake = new Intake(hardwareMap, telem);
         shooter = new Shooter(hardwareMap, telem);
         blocker = new Blocker(hardwareMap, telem);
-        Indicator indicator = new Indicator(hardwareMap);
-        transfer = new Transfer(hardwareMap, intake, indicator, telem, true);
+        Indicator switchLight = new Indicator(hardwareMap, "switchLight");
+        transfer = new Transfer(hardwareMap, intake, switchLight, telem, true);
         drivetrain.getFollower().setPose(new Pose(0, 0, 0));
 
         driver1 = new GamepadEx(gamepad1);

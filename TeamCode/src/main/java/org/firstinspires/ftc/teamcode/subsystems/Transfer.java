@@ -21,7 +21,7 @@ public class Transfer extends SubsystemBase {
     private final ServoEx transferServo;
 
     private final Intake intake;
-    private final Indicator indicator;
+    private final Indicator switchLight;
     private final Telemetry telemetry;
 
     private final boolean isAllianceRed;
@@ -29,7 +29,7 @@ public class Transfer extends SubsystemBase {
     // Autos only ever have pollen: when set, the color sensor can't move the transfer servo to the nectar lane
     private boolean pollenOnly = false;
 
-    public Transfer(final HardwareMap hMap, Intake intake, Indicator indicator, Telemetry telemetry, boolean isAllianceRed) {
+    public Transfer(final HardwareMap hMap, Intake intake, Indicator switchLight, Telemetry telemetry, boolean isAllianceRed) {
         nectarMotor = new Motor(hMap, "nectarMotor", Motor.GoBILDA.RPM_312);
         pollenMotor = new Motor(hMap, "pollenMotor", Motor.GoBILDA.RPM_312);
         transferServo = new ServoEx(hMap, "transferServo", 0, 355);
@@ -38,13 +38,13 @@ public class Transfer extends SubsystemBase {
         pollenMotor.setRunMode(Motor.RunMode.RawPower);
 
         this.intake = intake;
-        this.indicator = indicator;
+        this.switchLight = switchLight;
         this.telemetry = telemetry;
         this.isAllianceRed = isAllianceRed;
 
-        // init transfer servo and indicator to pollen
+        // init transfer servo and switchLight to pollen
         setTransferServo(SERVO_POLLEN);
-        indicator.set(Indicator.LightState.YELLOW);
+        switchLight.set(Indicator.LightState.YELLOW);
     }
 
     @Override
@@ -53,7 +53,7 @@ public class Transfer extends SubsystemBase {
             // hold the pollen lane (autos)
             setTransferServo(SERVO_POLLEN);
             isNectar = false;
-            indicator.set(Indicator.LightState.YELLOW);
+            switchLight.set(Indicator.LightState.YELLOW);
         }
         // Color sensor disabled: the transfer servo is switched by hand (toggleTransferServo).
         // transfer servo update from color sensor
@@ -61,15 +61,15 @@ public class Transfer extends SubsystemBase {
         // } else if (color == Intake.BallColor.POLLEN) {
         //     setTransferServo(SERVO_POLLEN);
         //     isNectar = false;
-        //     indicator.set(Indicator.LightState.YELLOW);
+        //     switchLight.set(Indicator.LightState.YELLOW);
         // } else if (color == Intake.BallColor.RED_NECTAR) {
         //     setTransferServo(SERVO_NECTAR);
         //     isNectar = true;
-        //     indicator.set(Indicator.LightState.RED);
+        //     switchLight.set(Indicator.LightState.RED);
         // } else if (color == Intake.BallColor.BLUE_NECTAR) {
         //     setTransferServo(SERVO_NECTAR);
         //     isNectar = true;
-        //     indicator.set(Indicator.LightState.BLUE);
+        //     switchLight.set(Indicator.LightState.BLUE);
         // }
 
         telemetry.addData("Transfer State", isNectar ? "Nectar" : "Pollen");
@@ -79,10 +79,10 @@ public class Transfer extends SubsystemBase {
         isNectar = !isNectar;
         if (isNectar) {
             setTransferServo(SERVO_NECTAR);
-            indicator.set(isAllianceRed ? Indicator.LightState.RED : Indicator.LightState.BLUE);
+            switchLight.set(isAllianceRed ? Indicator.LightState.RED : Indicator.LightState.BLUE);
         } else {
             setTransferServo(SERVO_POLLEN);
-            indicator.set(Indicator.LightState.YELLOW);
+            switchLight.set(Indicator.LightState.YELLOW);
         }
     }
 
@@ -92,7 +92,7 @@ public class Transfer extends SubsystemBase {
         if (pollenOnly) {
             isNectar = false;
             setTransferServo(SERVO_POLLEN);
-            indicator.set(Indicator.LightState.YELLOW);
+            switchLight.set(Indicator.LightState.YELLOW);
         }
     }
 

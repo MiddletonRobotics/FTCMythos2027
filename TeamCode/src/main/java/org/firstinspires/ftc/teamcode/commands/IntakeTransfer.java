@@ -18,11 +18,10 @@ public class IntakeTransfer extends CommandBase {
 
     private final double intakeSpeed;
     private final double transferSpeed;
-    // null = use the lane the transfer has selected when the command starts
+    // null = follow the lane the transfer has selected, even if it is toggled mid-hold
     private final TransferMotor requestedMotor;
-    private TransferMotor transferMotor;
 
-    /** Runs the lane the transfer has selected when the command starts (nectar or pollen). */
+    /** Runs the lane the transfer has selected (nectar or pollen), following it if toggled mid-hold. */
     public IntakeTransfer(Intake intake, Transfer transfer, double speed) {
         this(intake, transfer, speed, speed, null);
     }
@@ -43,13 +42,6 @@ public class IntakeTransfer extends CommandBase {
 
     @Override
     public void initialize() {
-        if (requestedMotor != null) {
-            transferMotor = requestedMotor;
-        } else if (transfer.isNectar()) {
-            transferMotor = TransferMotor.NECTAR;
-        } else {
-            transferMotor = TransferMotor.POLLEN;
-        }
         runMotors();
     }
 
@@ -67,6 +59,8 @@ public class IntakeTransfer extends CommandBase {
 
     private void runMotors() {
         intake.intake(-intakeSpeed);
+        TransferMotor transferMotor = requestedMotor != null ? requestedMotor
+                : transfer.isNectar() ? TransferMotor.NECTAR : TransferMotor.POLLEN;
         switch (transferMotor) {
             case POLLEN:
                 transfer.setPollenMotor(transferSpeed);

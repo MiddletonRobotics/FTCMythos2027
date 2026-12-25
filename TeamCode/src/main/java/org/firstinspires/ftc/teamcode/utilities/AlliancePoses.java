@@ -24,4 +24,14 @@ public final class AlliancePoses {
         double h = ((headingDeg + 180.0) % 360.0 + 360.0) % 360.0;
         return new Pose(fieldWidthIn - x, fieldWidthIn - y, Math.toRadians(h));
     }
+
+    /**
+     * Auto follower pose -> real field inches (what FieldConstants, ShotSolver and teleop use). Blue autos are flipped
+     * on the 144-in visualizer field, so they read 144 - FIELD_WIDTH_IN too high in x and y; red needs no change.
+     */
+    public static Pose autoToField(Pose pose, boolean red) {
+        if (red) return pose;
+        double extra = PEDRO_FIELD_WIDTH_IN - FieldConstants.FIELD_WIDTH_IN;
+        return new Pose(pose.x() - extra, pose.y() - extra, pose.heading());
+    }
 }

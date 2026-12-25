@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.pedropathing.math.Pose;
 import com.seattlesolvers.solverslib.command.FunctionalCommand;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.RunCommand;
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.commands.SpoolShoot;
 import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Depollinator;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
+import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
@@ -34,6 +36,7 @@ public class TeleOpBindings {
     private final Transfer transfer;
     private final Shooter shooter;
     private final Blocker blocker;
+    private final Indicator shootLight;
 
     // DRIVER 1
     // Intake
@@ -59,7 +62,6 @@ public class TeleOpBindings {
     private final GamepadButton D1headingLockToggle; // right stick button: same toggle as driver 2 B
 
     // DRIVER 2
-    private final GamepadButton upCellToggle;      // A: hive flip, which cell is up (starts in the match-start state)
     private final GamepadButton headingLockToggle; // B: turn the shooter onto the hive (driver 1 right stick overrides)
     private final GamepadButton zeroLeft;          // DPAD_LEFT: re-zero odometry on the zeroing tile on the drivers' LEFT
     private final GamepadButton zeroRight;         // DPAD_RIGHT: re-zero odometry on the zeroing tile on the drivers' RIGHT
@@ -82,6 +84,7 @@ public class TeleOpBindings {
 
     // MISC
     private static final double STICK_DEADBAND = 0.3;
+    private static final double SIDE_SWITCH_BUFFER_IN = 3.0;   // stops the target flickering while on the pivot line
     private final ShotSolver solver = new ShotSolver();
     private boolean autoRpm = true;
     private boolean preSpin = false;  // off at START; gp2 dpad down turns it on (idles at a fraction of the shot RPM)
@@ -94,17 +97,19 @@ public class TeleOpBindings {
     private final HeadingLock headingLock = new HeadingLock();
     private boolean lockOn = false;   // starts off every init
 
-    public TeleOpBindings(boolean red, GamepadEx driver1, GamepadEx driver2, Drivetrain drivetrain, Intake intake, Depollinator depollinator, Transfer transfer, Shooter shooter, Blocker blocker) {
+    public TeleOpBindings(boolean red, GamepadEx driver1, GamepadEx driver2, Drivetrain drivetrain, Intake intake, Depollinator depollinator, Transfer transfer, Shooter shooter, Blocker blocker, Indicator shootLight) {
         this.driver1 = driver1;
         this.red = red;
-        this.scoringCellUp = FieldConstants.startScoringCellUp(red);
         solver.ensureTables();   // build the model tables during init, not mid-match
         this.drivetrain = drivetrain;
+        scoringCellUp = drivetrain.getFollower().pose().y() > FieldConstants.HIVE_PIVOT_Y_IN;
         this.intake = intake;
         this.depollinator = depollinator;
         this.transfer = transfer;
         this.shooter = shooter;
         this.blocker = blocker;
+        this.shootLight = shootLight;
+        shootLight.set(Indicator.LightState.OFF);
 
         // DRIVER 1
         // intake
@@ -133,7 +138,6 @@ public class TeleOpBindings {
         D1headingLockToggle = new GamepadButton(driver1, GamepadKeys.Button.RIGHT_STICK_BUTTON);
 
         // DRIVER 2
-        upCellToggle = new GamepadButton(driver2, GamepadKeys.Button.A);
         headingLockToggle = new GamepadButton(driver2, GamepadKeys.Button.B);
         zeroLeft = new GamepadButton(driver2, GamepadKeys.Button.DPAD_LEFT);
         zeroRight = new GamepadButton(driver2, GamepadKeys.Button.DPAD_RIGHT);
@@ -165,8 +169,22 @@ public class TeleOpBindings {
      * gives both balls the same RPM, so this is aimed from the middle of the shaft.
      */
     public double targetRpm() {
-        lastSolution = solver.solve(drivetrain.getFollower().pose(), red, scoringCellUp, 0.0);
+        lastSolution = solveFromHere();
         return autoRpm ? lastSolution.rpm : ShooterTuning.FIXED_RPM;
+    }
+
+    /**
+     * Solves for the cell on the robot's side of the pivot: an up cell opens away from the pivot, so it is the only
+     * one that can be scored from here. Assumes the hive is tipped that way; the drivers have to check.
+     */
+    private ShotSolver.Solution solveFromHere() {
+        Pose pose = drivetrain.getFollower().pose();
+        // Robot center, not the shaft: the shaft moves as the robot turns, so heading lock could flip its own target
+        double pastPivot = pose.y() - FieldConstants.HIVE_PIVOT_Y_IN;
+        if (Math.abs(pastPivot) > SIDE_SWITCH_BUFFER_IN) {
+            scoringCellUp = pastPivot > 0;
+        }
+        return solver.solve(pose, red, scoringCellUp, 0.0);
     }
 
     /** Pre-spin idle: ShooterTuning.PRESPIN_FRACTION of the live shot RPM (follows the robot's distance). */
@@ -265,7 +283,6 @@ public class TeleOpBindings {
         D2cycleBlockers.whileActiveOnce(new InstantCommand(blocker::toggleBlockers));
 
         autoRpmToggle.whenActive(new InstantCommand(() -> autoRpm = !autoRpm));
-        upCellToggle.whenPressed(new InstantCommand(() -> scoringCellUp = !scoringCellUp));
         preSpinToggle.whenPressed(new InstantCommand(() -> preSpin = !preSpin));
         spoolModeToggle.whenPressed(new InstantCommand(() -> spoolMode = !spoolMode));
         headingLockToggle.whenPressed(new InstantCommand(this::toggleHeadingLock));
@@ -296,6 +313,26 @@ public class TeleOpBindings {
         }, shooter));
     }
 
+    /**
+     * shootLight: red = not in position (not facing the hive, or no shot from here: too close, too far, wrong side),
+     * yellow = in position but the flywheel isn't at the shot RPM, green = in position and at speed.
+     * It can't tell whether the hive is really tipped toward the robot.
+     */
+    public void updateShootLight() {
+        double rpm = targetRpm();   // also refreshes lastSolution
+        boolean facingHive = Math.abs(lastSolution.bearingErrorDeg) <= ShooterTuning.SHOOT_LIGHT_AIM_DEG;
+        boolean canReach = lastSolution.status != ShotSolver.Status.TOO_CLOSE
+                && lastSolution.status != ShotSolver.Status.TOO_FAR
+                && lastSolution.status != ShotSolver.Status.WRONG_SIDE;
+        if (!facingHive || !canReach) {
+            shootLight.set(Indicator.LightState.RED);
+        } else if (SpoolShoot.atSpeed(shooter.getRPM(), rpm)) {
+            shootLight.set(Indicator.LightState.GREEN);
+        } else {
+            shootLight.set(Indicator.LightState.YELLOW);
+        }
+    }
+
     public void addTelemetry(Telemetry telemetry) {
         double rpm = targetRpm();
         telemetry.addData("Shot RPM (gp2 LT)", "%.0f (%s)", rpm, autoRpm ? "auto" : "fixed");
@@ -303,7 +340,7 @@ public class TeleOpBindings {
         telemetry.addData("Heading lock (gp1 RS / gp2 B)", lockOn ? "ON" : "off");
         telemetry.addData("RT mode (gp2 dpad up)", spoolMode ? "SpoolShoot (auto-feed)" : "spin up only");
         telemetry.addData("Last re-zero (gp2 dpad L/R)", lastZero);
-        telemetry.addData("Up cell (gp2 A)", scoringCellUp ? "scoring" : "audience");
+        telemetry.addData("Target cell (robot side)", scoringCellUp ? "scoring" : "audience");
         telemetry.addData("Hive", "%.1f in, %s, aim err %.1f deg",
                 lastSolution.distanceIn, lastSolution.status, lastSolution.bearingErrorDeg);
     }
@@ -321,7 +358,7 @@ public class TeleOpBindings {
             return stick;
         }
         // Fresh pose (this loop's odometry update already ran); both lanes fire, so aim the middle of the shaft
-        double bearing = solver.solve(drivetrain.getFollower().pose(), red, scoringCellUp, 0.0).bearingErrorDeg;
+        double bearing = solveFromHere().bearingErrorDeg;
         return headingLock.turn(bearing, drivetrain.getFollower().velocity().omega);
     }
 

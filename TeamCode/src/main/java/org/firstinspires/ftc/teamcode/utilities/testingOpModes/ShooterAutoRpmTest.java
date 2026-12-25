@@ -89,8 +89,8 @@ public class ShooterAutoRpmTest extends CommandOpMode {
         Intake intake = new Intake(hardwareMap, telem);
         shooter = new Shooter(hardwareMap, telem);
         blocker = new Blocker(hardwareMap, telem);
-        Indicator indicator = new Indicator(hardwareMap);
-        transfer = new Transfer(hardwareMap, intake, indicator, telem, red);
+        Indicator switchLight = new Indicator(hardwareMap, "switchLight");
+        transfer = new Transfer(hardwareMap, intake, switchLight, telem, red);
 
         // Always start on the blue zeroing spot (ignores any pose left by an auto)
         resetPose();

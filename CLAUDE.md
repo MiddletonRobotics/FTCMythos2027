@@ -1,5 +1,7 @@
 # Rules for Claude in this repo
 
+- Never add tests (unit tests, test dependencies): this is FTC robot code. The sample and testing opmodes in
+  `utilities/testingOpModes/` are not tests in this sense; keep them, they are useful for debugging.
 - Never commit, push, or create branches. Leave all changes in the working tree; the user commits.
 - Keep guides, checklists, test-day plans and similar notes LOCAL: write them under `tools/` (as `.md`) or `local/`,
   both gitignored. Never `git add` them, never add them to a tracked file, and never put them anywhere tracked.
@@ -40,8 +42,10 @@ Raw CAD measurements (real inches, from that tile corner), for redoing this from
 - The shooter fires out the back. Flywheel shaft is 166.56 mm (6.56 in) behind center,
   292 mm above the floor. Pinpoint offsets in Constants.java: xoffset +6.83 (spin-test value; CAD said 7.70),
   yoffset -5.70.
-- Flywheel shaft assembly (shaft, wheels, one flywheel weight, gear) weighs 0.504 kg. Inertia not measured;
-  rough estimate 1.5e-4 to 3.3e-4 kg m^2.
+- Flywheel shaft assembly weighs 0.786 kg (CAD, 2026-12-24) with the new flywheel weight, which is more balanced along
+  the shaft; it was 0.504 kg with the old one. Inertia not measured (the CAD parts are unconstrained, so its inertia and
+  center of gravity are meaningless); the old assembly's rough estimate was 1.5e-4 to 3.3e-4 kg m^2, the new one is
+  probably higher. Shooter gains and ShooterTuning.K were tuned with the old weight.
 - Shooter velocity loop (SolversLib MotorEx): power = (PID(error in ticks/s) + ks + kv * target ticks/s) /
   achievable max ticks/s (about 2800 for a 6000 RPM goBILDA). Motor.setBuffer defaults to 0.9, which makes the
   loop target 90% of the setpoint; Shooter sets it to 1.0.
@@ -101,7 +105,9 @@ Converting the visualizer's "copy full code" export into that:
    `a = p(x, y, h);` inside the constructor, AFTER `this.red = red;`. Copy the numbers verbatim (they are red).
    Do not use field initializers for poses: they run before the constructor body sets `red`.
 4. `Constants.create(hardwareMap)` -> `Constants.createFollower(hardwareMap)`.
-5. In the `opModeIsActive()` loop, right after `Scheduler.execute();`, add `PoseStorage.save(follower.pose(), red);`
+5. In the `opModeIsActive()` loop, right after `Scheduler.execute();`, add
+   `PoseStorage.save(AlliancePoses.autoToField(follower.pose(), red), red);` (real field inches; pass the same converted
+   pose to `ShotSolver.solve`)
    (teleop takes it only if it is the same alliance, then clears it), and `telemetry.addData("Alliance", red ? "RED" : "BLUE");`.
 6. Path methods (`Paths.line/curve(...)...`) and `autoRoutine()` stay unchanged.
 7. Add the Red/Blue subclasses. After a new visualizer export of an existing auto, only the numbers in the
