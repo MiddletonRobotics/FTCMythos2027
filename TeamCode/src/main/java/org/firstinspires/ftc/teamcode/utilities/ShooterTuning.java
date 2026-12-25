@@ -29,6 +29,9 @@ public class ShooterTuning {
     // Teleop aim with both lanes firing: true = BothLaneAim calculates heading and distance from the robot's position,
     // false = shaft middle at the opening's center (old aim)
     public static boolean CALCULATED_AIM = true;
+    // Closer than the normal distance limit, a shot still counts as possible (shootLight yellow/green) if both balls are
+    // calculated to clear the opening's edges by this much (in). Lower = allowed closer; 2.5 is about 31 in from the shaft.
+    public static double CLOSE_MIN_CLEARANCE_IN = 2.5;
 
     // Flywheel shaft relative to the Pedro robot center (inches, +forward = intake side, +left)
     public static double SHAFT_FORWARD_IN = -6.56;

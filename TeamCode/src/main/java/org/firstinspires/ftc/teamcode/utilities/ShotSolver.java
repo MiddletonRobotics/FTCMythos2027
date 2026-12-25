@@ -46,7 +46,7 @@ public class ShotSolver {
 
     private BothLaneAim bothLaneAim;
     private BothLaneAim.Aim lastAim;   // reused until the robot moves AIM_CACHE_IN or the target changes
-    private double aimX, aimY, aimHiveX, aimCellY;
+    private double aimX, aimY, aimHiveX, aimCellY, aimLandsLong;
     private static final double AIM_CACHE_IN = 0.25;
 
     public void ensureTables() {
@@ -147,13 +147,15 @@ public class ShotSolver {
     public BothLaneAim.Aim bothLaneAim(Pose robot, boolean red, boolean scoringCellUp) {
         ensureTables();
         double hx = FieldConstants.hiveX(red), cy = FieldConstants.upCellY(scoringCellUp);
-        if (lastAim == null || hx != aimHiveX || cy != aimCellY
+        double landsLong = -(BASE_DISTANCE_TRIM_IN + ShooterTuning.DISTANCE_TRIM_IN);
+        if (lastAim == null || hx != aimHiveX || cy != aimCellY || landsLong != aimLandsLong
                 || Math.hypot(robot.x() - aimX, robot.y() - aimY) > AIM_CACHE_IN) {
-            lastAim = bothLaneAim.solve(robot.x(), robot.y(), hx, cy, scoringCellUp);
+            lastAim = bothLaneAim.solve(robot.x(), robot.y(), hx, cy, scoringCellUp, landsLong);
             aimX = robot.x();
             aimY = robot.y();
             aimHiveX = hx;
             aimCellY = cy;
+            aimLandsLong = landsLong;
         }
         return lastAim;
     }
@@ -167,7 +169,16 @@ public class ShotSolver {
         Solution s = solve(robot, red, scoringCellUp, 0.0);
         extraDistanceTrimIn = trim;
         double err = Math.toDegrees(wrap(Math.toRadians(s.bearingErrorDeg + aim.offsetDeg)));
-        return new Solution(s.distanceIn, err, s.v0, s.rpm, s.status);
+        Status status = s.status;
+        if (status == Status.TOO_CLOSE || status == Status.CLOSE) {
+            // Judge closeness by the real distance: the aim's trim doesn't move the robot (it made the status flicker)
+            status = solve(robot, red, scoringCellUp, 0.0).status;
+            // TOO_CLOSE is only a rough distance limit: if both balls are calculated to fit with room to spare, it's CLOSE
+            if (status == Status.TOO_CLOSE && aim.clearanceIn >= ShooterTuning.CLOSE_MIN_CLEARANCE_IN) {
+                status = Status.CLOSE;
+            }
+        }
+        return new Solution(s.distanceIn, err, s.v0, s.rpm, status);
     }
 
     private Solution solveBall(double distIn, boolean nectar, boolean scoringCellUp, double[] shaft) {
