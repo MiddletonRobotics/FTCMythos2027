@@ -26,6 +26,9 @@ public class ShooterTuning {
     public static double PRESPIN_FRACTION = 0.5;
     // shootLight counts the robot as facing the hive when the aim error is within this many degrees
     public static double SHOOT_LIGHT_AIM_DEG = 3.0;
+    // Teleop aim with both lanes firing: true = BothLaneAim calculates heading and distance from the robot's position,
+    // false = shaft middle at the opening's center (old aim)
+    public static boolean CALCULATED_AIM = true;
 
     // Flywheel shaft relative to the Pedro robot center (inches, +forward = intake side, +left)
     public static double SHAFT_FORWARD_IN = -6.56;

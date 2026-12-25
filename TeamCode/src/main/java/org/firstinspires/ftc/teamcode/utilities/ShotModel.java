@@ -56,6 +56,16 @@ public final class ShotModel {
      */
     public static double crossingX(Ball b, double v0, double targetHeightM,
                                    double hoodAngleDeg, double shaftHeightM) {
+        double[] c = crossing(b, v0, targetHeightM, hoodAngleDeg, shaftHeightM);
+        return c == null || c[3] < targetHeightM ? Double.NaN : c[0];
+    }
+
+    /**
+     * Same crossing as {x (m), horizontal speed, vertical speed (m/s, negative = falling), height (m)}. A ball that
+     * peaks below targetHeightM gives its peak instead (height < targetHeightM): it can still drop in low.
+     */
+    public static double[] crossing(Ball b, double v0, double targetHeightM,
+                                    double hoodAngleDeg, double shaftHeightM) {
         double a = b.diameterM / 2.0;
         double kd = RHO * CD * Math.PI * a * a / (2.0 * b.massKg);
         double rc = (b.hoodRadiusM + WHEEL_RADIUS_M) / 2.0;
@@ -78,13 +88,14 @@ public final class ShotModel {
             for (int i = 0; i < 4; i++) n[i] = s[i] + DT / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
 
             if (n[3] < 0 && n[1] <= targetHeightM) {
-                if (s[1] < targetHeightM) return Double.NaN;   // apex below target
-                double fr = (s[1] - targetHeightM) / (s[1] - n[1]);
-                return s[0] + fr * (n[0] - s[0]);
+                boolean peak = s[1] < targetHeightM;   // apex below target
+                double fr = peak ? s[3] / (s[3] - n[3]) : (s[1] - targetHeightM) / (s[1] - n[1]);
+                return new double[]{s[0] + fr * (n[0] - s[0]), s[2] + fr * (n[2] - s[2]), s[3] + fr * (n[3] - s[3]),
+                        peak ? Math.max(s[1], n[1]) : targetHeightM};
             }
             System.arraycopy(n, 0, s, 0, 4);
         }
-        return Double.NaN;
+        return null;
     }
 
     private static void deriv(double[] s, double kd, double[] out) {

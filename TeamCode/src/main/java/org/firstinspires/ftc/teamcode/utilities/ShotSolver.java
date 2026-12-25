@@ -44,6 +44,11 @@ public class ShotSolver {
     private double builtV0Max = Double.NaN;
     private double lastBuildMs = 0;
 
+    private BothLaneAim bothLaneAim;
+    private BothLaneAim.Aim lastAim;   // reused until the robot moves AIM_CACHE_IN or the target changes
+    private double aimX, aimY, aimHiveX, aimCellY;
+    private static final double AIM_CACHE_IN = 0.25;
+
     public void ensureTables() {
         if (FieldConstants.CELL_TARGET_HEIGHT_IN == builtHeightIn
                 && ShooterTuning.HOOD_ANGLE_DEG == builtHoodDeg
@@ -68,6 +73,9 @@ public class ShotSolver {
         pollenLowMinIn = ShotModel.build(ShotModel.Ball.POLLEN, hl, ShooterTuning.HOOD_ANGLE_DEG,
                 ShooterTuning.SHAFT_HEIGHT_M, ShooterTuning.V0_SWEEP_MAX).minDistM() / IN_TO_M;
         builtLowH = FieldConstants.CELL_LOW_ENTRY_HEIGHT_IN;
+        bothLaneAim = new BothLaneAim(nectarTable, pollenTable, h, ShooterTuning.HOOD_ANGLE_DEG,
+                ShooterTuning.SHAFT_HEIGHT_M, ShooterTuning.V0_SWEEP_MAX);
+        lastAim = null;
         lastBuildMs = (System.nanoTime() - t0) / 1e6;
     }
 
@@ -133,6 +141,33 @@ public class ShotSolver {
         // Report the more limiting ball's status (pollen reaches less close in)
         Status status = p.status != Status.OK ? p.status : n.status;
         return new Solution(distIn, bearingErr, 0.5 * (n.v0 + p.v0), rpm, status);
+    }
+
+    /** Calculated aim for both lanes firing at once from this position (does not depend on the robot's heading). */
+    public BothLaneAim.Aim bothLaneAim(Pose robot, boolean red, boolean scoringCellUp) {
+        ensureTables();
+        double hx = FieldConstants.hiveX(red), cy = FieldConstants.upCellY(scoringCellUp);
+        if (lastAim == null || hx != aimHiveX || cy != aimCellY
+                || Math.hypot(robot.x() - aimX, robot.y() - aimY) > AIM_CACHE_IN) {
+            lastAim = bothLaneAim.solve(robot.x(), robot.y(), hx, cy, scoringCellUp);
+            aimX = robot.x();
+            aimY = robot.y();
+            aimHiveX = hx;
+            aimCellY = cy;
+        }
+        return lastAim;
+    }
+
+    /** Both lanes at once: bearing error and RPM include the calculated aim, so 0 error = turned to that aim. */
+    public Solution solveBothLanes(Pose robot, boolean red, boolean scoringCellUp) {
+        if (!ShooterTuning.CALCULATED_AIM) return solve(robot, red, scoringCellUp, 0.0);
+        BothLaneAim.Aim aim = bothLaneAim(robot, red, scoringCellUp);
+        double trim = extraDistanceTrimIn;
+        extraDistanceTrimIn = trim + aim.trimIn;
+        Solution s = solve(robot, red, scoringCellUp, 0.0);
+        extraDistanceTrimIn = trim;
+        double err = Math.toDegrees(wrap(Math.toRadians(s.bearingErrorDeg + aim.offsetDeg)));
+        return new Solution(s.distanceIn, err, s.v0, s.rpm, s.status);
     }
 
     private Solution solveBall(double distIn, boolean nectar, boolean scoringCellUp, double[] shaft) {

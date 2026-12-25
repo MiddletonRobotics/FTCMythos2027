@@ -11,6 +11,7 @@ import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.acmerobotics.dashboard.FtcDashboard;
@@ -123,6 +124,8 @@ public abstract class FourBallAuto extends LinearOpMode {
         // Subsystems are SolversLib ones: they register with its CommandScheduler, which only runs their periodic().
         // Reset it so nothing from a previous opmode lingers.
         CommandScheduler.getInstance().reset();
+        // One bulk read per hub per loop, same as teleop, instead of one request per getRPM()
+        CommandScheduler.getInstance().setBulkReading(hardwareMap, LynxModule.BulkCachingMode.MANUAL);
         intake = new Intake(hardwareMap, telemetry);
         Indicator switchLight = new Indicator(hardwareMap, "switchLight");
         transfer = new Transfer(hardwareMap, intake, switchLight, telemetry, red);

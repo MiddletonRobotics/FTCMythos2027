@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Indicator;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
+import org.firstinspires.ftc.teamcode.utilities.BothLaneAim;
 import org.firstinspires.ftc.teamcode.utilities.FieldConstants;
 import org.firstinspires.ftc.teamcode.utilities.HeadingLock;
 import org.firstinspires.ftc.teamcode.utilities.ShooterTuning;
@@ -166,7 +167,7 @@ public class TeleOpBindings {
 
     /**
      * RPM to shoot at right now: from the pose (auto) or the fixed value. Both lanes fire together and the solver
-     * gives both balls the same RPM, so this is aimed from the middle of the shaft.
+     * gives both balls the same RPM, with the aim calculated so both fit through the opening (BothLaneAim).
      */
     public double targetRpm() {
         lastSolution = solveFromHere();
@@ -184,7 +185,12 @@ public class TeleOpBindings {
         if (Math.abs(pastPivot) > SIDE_SWITCH_BUFFER_IN) {
             scoringCellUp = pastPivot > 0;
         }
-        return solver.solve(pose, red, scoringCellUp, 0.0);
+        return solver.solveBothLanes(pose, red, scoringCellUp);
+    }
+
+    /** Calculated aim for the current pose and cell (cached by the solver); its clearance is NaN when no aim fits. */
+    private BothLaneAim.Aim currentAim() {
+        return solver.bothLaneAim(drivetrain.getFollower().pose(), red, scoringCellUp);
     }
 
     /** Pre-spin idle: ShooterTuning.PRESPIN_FRACTION of the live shot RPM (follows the robot's distance). */
@@ -314,7 +320,8 @@ public class TeleOpBindings {
     }
 
     /**
-     * shootLight: red = not in position (not facing the hive, or no shot from here: too close, too far, wrong side),
+     * shootLight: red = not in position (not facing the hive, or no shot from here: too close, too far, wrong side, or
+     * an angle where the calculated aim expects a ball to clip the opening's edge by more than 1 in),
      * yellow = in position but the flywheel isn't at the shot RPM, green = in position and at speed.
      * It can't tell whether the hive is really tipped toward the robot.
      */
@@ -323,7 +330,8 @@ public class TeleOpBindings {
         boolean facingHive = Math.abs(lastSolution.bearingErrorDeg) <= ShooterTuning.SHOOT_LIGHT_AIM_DEG;
         boolean canReach = lastSolution.status != ShotSolver.Status.TOO_CLOSE
                 && lastSolution.status != ShotSolver.Status.TOO_FAR
-                && lastSolution.status != ShotSolver.Status.WRONG_SIDE;
+                && lastSolution.status != ShotSolver.Status.WRONG_SIDE
+                && !(ShooterTuning.CALCULATED_AIM && Double.isNaN(currentAim().clearanceIn));
         if (!facingHive || !canReach) {
             shootLight.set(Indicator.LightState.RED);
         } else if (SpoolShoot.atSpeed(shooter.getRPM(), rpm)) {
@@ -343,6 +351,15 @@ public class TeleOpBindings {
         telemetry.addData("Target cell (robot side)", scoringCellUp ? "scoring" : "audience");
         telemetry.addData("Hive", "%.1f in, %s, aim err %.1f deg",
                 lastSolution.distanceIn, lastSolution.status, lastSolution.bearingErrorDeg);
+        if (ShooterTuning.CALCULATED_AIM) {
+            BothLaneAim.Aim aim = currentAim();
+            if (Double.isNaN(aim.clearanceIn)) {
+                telemetry.addData("Calculated aim", "NO SHOT from here (a ball would clip the edge)");
+            } else {
+                telemetry.addData("Calculated aim", "turn %+.1f deg, distance %+.1f in, clearance %.1f in",
+                        aim.offsetDeg, aim.trimIn, aim.clearanceIn);
+            }
+        }
     }
 
     private void toggleHeadingLock() {
@@ -357,7 +374,7 @@ public class TeleOpBindings {
             headingLock.reset();
             return stick;
         }
-        // Fresh pose (this loop's odometry update already ran); both lanes fire, so aim the middle of the shaft
+        // Fresh pose (this loop's odometry update already ran); aim is calculated for both lanes firing
         double bearing = solveFromHere().bearingErrorDeg;
         return headingLock.turn(bearing, drivetrain.getFollower().velocity().omega);
     }
